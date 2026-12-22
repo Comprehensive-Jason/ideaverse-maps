@@ -2459,3 +2459,5 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm .blist .tgb > label.bqv{padding-left:40px}
 .ivm .blist.tlist input{margin:0}
 .ivm .seg.mdeg button[aria-disabled="true"]{opacity:.4;cursor:default}
+.ivm .mcol .mdhint{margin:0 0 4px;padding:0 2px}
+.ivm .mcol .mdhint[hidden]{display:none}

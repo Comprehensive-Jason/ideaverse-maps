@@ -8455,18 +8455,21 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     const mn = ac.createSpan({ cls: "bqn" }); const mclr = ac.createEl("button", { cls: "chip", text: "Clear", attr: { type: "button" } });
     const row = mc.createDiv({ cls: "msh" }); const mq = row.createEl("input", { type: "search", attr: { placeholder: "Filter MOCs", "aria-label": "Filter MOCs", autocomplete: "off" } });
     const dg = row.createDiv({ cls: "seg mdeg", attr: { role: "group", "aria-label": "Steps out" } }); const dbs = [1, 2].map(v => { const b_ = dg.createEl("button", { text: v === 1 ? "1 step" : "2 steps", attr: { type: "button", title: v === 1 ? "The MOC and the notes linked to or from it" : "…and the notes linked to those" } }); b_.onclick = e => { e.stopPropagation(); if (b_.getAttribute("aria-disabled") === "true") return; MDEG = v; save("iv-mocdeg", v); syncD(); applyMS(); }; return [b_, v]; });
-    // the steps only mean something once a MOC is checked, so until then they're greyed out (aria-disabled, not disabled, so the hint still shows on hover)
-    const syncD = () => { const live = MOCSEL.some(p_ => PIDX.has(p_)); for (const [b_, v] of dbs) { b_.setAttribute("aria-pressed", String(v === MDEG)); b_.setAttribute("aria-disabled", String(!live)); b_.title = !live ? "Check a MOC to use steps" : v === 1 ? "The MOC and the notes linked to or from it" : "…and the notes linked to those"; } }; syncD();
+    // the steps only mean something once a MOC is checked, so until then they're greyed out, with a line under them saying so (menus show no hover hints)
+    const dhint = mc.createDiv({ cls: "pn mdhint", text: "Check a MOC to use steps." });
+    const syncD = () => { const live = MOCSEL.some(p_ => PIDX.has(p_)); for (const [b_, v] of dbs) { b_.setAttribute("aria-pressed", String(v === MDEG)); b_.setAttribute("aria-disabled", String(!live)); } dhint.hidden = live; }; syncD();
     const ml = mc.createDiv({ cls: "mlist blist mlistf" });
     const MOCS = []; for (let i = 0; i < n; i++) if (N[i].level >= 3 && !ARCH[i]) MOCS.push(i);
     const elig = i => !MARKE || N[i].named || N[i].home;   // with Tell maps from busy notes on, only named maps and home notes are offered (a picked note always shows)
     MOCS.sort((a_, b_) => N[b_].level - N[a_].level || (out[b_].length + inn[b_].length) - (out[a_].length + inn[a_].length) || N[a_].title.localeCompare(N[b_].title));
-    const render = () => { ml.empty(); syncD(); const q_ = (mq.value || "").trim().toLowerCase(); const on_ = new Set(MOCSEL);
-      const rows = MOCS.filter(i => on_.has(N[i].path) || (elig(i) && (!q_ || N[i].title.toLowerCase().includes(q_)))); rows.sort((a_, b_) => on_.has(N[b_].path) - on_.has(N[a_].path));
+    // checked MOCs sit at the top, but the order is set when the list opens, the search changes or Clear runs, not on every click, so rows hold still
+    let mtop = null;
+    const render = keep => { ml.empty(); syncD(); if (keep !== true || !mtop) mtop = new Set(MOCSEL); const q_ = (mq.value || "").trim().toLowerCase(); const on_ = new Set(MOCSEL);
+      const rows = MOCS.filter(i => on_.has(N[i].path) || mtop.has(N[i].path) || (elig(i) && (!q_ || N[i].title.toLowerCase().includes(q_)))); rows.sort((a_, b_) => mtop.has(N[b_].path) - mtop.has(N[a_].path));
       if (!MOCS.some(i => on_.has(N[i].path) || elig(i))) { ml.createDiv({ cls: "pn", text: MARKE ? "No maps yet (notes in a map folder or collection, or with MOC in the title)." : "No maps yet (notes at Level 3 and up)." }); return; } if (!rows.length) { ml.createDiv({ cls: "pn", text: "No match." }); return; }
       for (const i of rows.slice(0, 250)) { const l = ml.createEl("label", { cls: "bqv" }); const cb = l.createEl("input", { type: "checkbox" }); cb.checked = on_.has(N[i].path);
         l.createSpan({ cls: "t", text: N[i].title }); l.createSpan({ cls: "m", text: "L" + N[i].level + " · " + (out[i].length + inn[i].length) });
-        cb.onchange = () => { MOCSEL = cb.checked ? [...MOCSEL, N[i].path] : MOCSEL.filter(x => x !== N[i].path); save("iv-mocs", MOCSEL); applyMS(); render(); }; }
+        cb.onchange = () => { MOCSEL = cb.checked ? [...MOCSEL, N[i].path] : MOCSEL.filter(x => x !== N[i].path); save("iv-mocs", MOCSEL); applyMS(); render(true); }; }
       if (rows.length > 250) ml.createDiv({ cls: "pn", text: `${(rows.length - 250).toLocaleString()} more: type to find one.` }); };
     const applyMS = () => { computeMS(); let c_ = 0; if (MS) for (let i = 0; i < n; i++) c_ += MS[i]; mn.setText(MS ? `${c_.toLocaleString()} notes` : ""); relayout(true, false, () => fitTarget()); syncTB(); };
     mq.addEventListener("input", render); mclr.onclick = e => { e.stopPropagation(); MOCSEL = []; save("iv-mocs", MOCSEL); applyMS(); render(); };
