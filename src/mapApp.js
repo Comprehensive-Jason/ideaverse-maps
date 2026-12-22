@@ -1462,7 +1462,10 @@ const hexHsl = (hex, dl, ds) => { const m = /^#?(..)(..)(..)$/.exec(hex || "#888
 const aceHue = d => CH_HUE[d.archive ? "x" : d.ace] || "#7a8a99";
 function lvFill(i, x, y, r){ const lv = N[i].level; if (lv < 3) return lv === 2 ? css.l2 : css.l1; const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, GRAD[lv][0]); g.addColorStop(1, GRAD[lv][1]); return g; }
 function rectPick(x, y){ let best = -1, ba = Infinity;   // the smallest rectangle under the point
-  for (let i=0;i<n;i++) { if (!RW[i] || !VV(i)) continue; const h = Math.abs(RH[i]); if (x >= RX[i] && x <= RX[i] + RW[i] && y >= RY[i] && y <= RY[i] + h) { const a = RW[i]*h + (RH[i] < 0 ? 1e9 : 0); if (a < ba) { ba = a; best = i; } } }   // leaning books answer only on their own footprint, and upright books win
+  for (let i=0;i<n;i++) { if (!RW[i] || !VV(i)) continue; const h = Math.abs(RH[i]);
+    if (view === "shelf" && RH[i] < 0) { const dx = x - RX[i], dy = y - RY[i] - h, u = dx*Math.cos(LEAN) + dy*Math.sin(LEAN), v = dy*Math.cos(LEAN) - dx*Math.sin(LEAN);   // a leaning book answers on its tilted shape
+      if (u >= 0 && u <= RW[i] && v >= -h && v <= 0) { const a = RW[i]*h; if (a < ba) { ba = a; best = i; } } continue; }
+    if (x >= RX[i] && x <= RX[i] + RW[i] && y >= RY[i] && y <= RY[i] + h) { const a = RW[i]*h; if (a < ba) { ba = a; best = i; } } }
   return best; }
 // nearest map for every note (maps: Level 3 and up), and the hub each map belongs to, within the notes ok() allows
 function mapGroups(ok){
@@ -1608,7 +1611,7 @@ EXP.quincunx = {
 // Left bay: knowledge (Atlas and the other folders), shelved by call number: hub → map → note. Each map is a bookend
 // that holds its notes; unlinked notes lean at the end. Right bay: Calendar by date, then Efforts, +, x and the archive.
 // Spine width is words, height is level; maps and hubs wear their level colors.
-const SB = {W: 1500, gap: 140, SH: 100, board: 14};
+const SB = {W: 1500, gap: 140, SH: 100, board: 14}, LEAN = .22;   // unlinked books lean about 12.6°
 let SHELF = {rows: [], secs: [], calls: [], ghosts: []};
 // Bookshelf highlights: areas and projects picked in the Efforts panel light up their own notes (the effort and every note linked to it) in a color each
 let shelfHi = Array.isArray(pref("iv-shelfhi", null)) ? pref("iv-shelfhi", null) : [];
@@ -1632,9 +1635,10 @@ function layoutShelf(){
     let row = 0, x = x0, used = false;
     const baseY = r => (r + 1)*(SB.SH + SB.board + 8);
     const newRow = () => { if (used) { row++; x = x0; used = false; } };
-    const put = (i, lean) => { const w = width(i); if (x + w > x0 + SB.W) { row++; x = x0; } const h = height(i), by = baseY(row);
-      RX[i] = x; RW[i] = w; RH[i] = h; RY[i] = by - h; EX[i] = x + w/2; EY[i] = by - h; x += w + .6; used = true;   // links land on the top of the spine, where you can see them
-      if (lean) { RH[i] = -h; EX[i] = x - .6 - w + w/2*Math.cos(.22) + h*Math.sin(.22); EY[i] = by - h*Math.cos(.22); } };
+    const put = (i, lean) => { const w = width(i), h = height(i), sw = lean ? w*Math.cos(LEAN) + h*Math.sin(LEAN) : w;   // a leaning book takes the room its tilt needs, so it rests against its neighbor instead of crossing it
+      if (x + sw > x0 + SB.W) { row++; x = x0; } const by = baseY(row);
+      RX[i] = x; RW[i] = w; RH[i] = h; RY[i] = by - h; EX[i] = x + w/2; EY[i] = by - h; x += sw + .6; used = true;   // links land on the top of the spine, where you can see them
+      if (lean) { RH[i] = -h; EX[i] = RX[i] + w/2*Math.cos(LEAN) + h*Math.sin(LEAN); EY[i] = by - h*Math.cos(LEAN); } };
     const section = (label) => { newRow(); secs.push({label, x: x0, y: baseY(row) - SB.SH - 4}); };
     // Shelve by A–Z, Created or Modified: one run per section, with a marker where the letter or year changes
     const subOf = i => { const sb = N[i].sub || ""; return sb.includes("/") ? sb.slice(sb.indexOf("/") + 1) : ""; };
@@ -1681,6 +1685,10 @@ function layoutShelf(){
   shTape = -1; SHELF = {rows, secs, calls, ghosts, tapes, index}; if (!$("#callpanel").hidden) renderCallIndex(); expBounds(40); }
 let shTape = -1;   // the subfolder tape under the pointer
 dbg.__ivShelfMaps = () => { const r = []; for (let i=0;i<n;i++) if (RW[i] && VV(i) && N[i].level >= 3 && out[i].length + inn[i].length > 4) r.push([sx(RX[i] + RW[i]/2), sy(RY[i] + Math.abs(RH[i])*.6), out[i].length + inn[i].length]); return r; };
+dbg.__ivShelfLean = () => { const by = new Map(); for (let i=0;i<n;i++) if (RW[i] && VV(i)) { const b = Math.round(RY[i] + Math.abs(RH[i])); if (!by.has(b)) by.set(b, []); by.get(b).push(i); }   // leaning books, and how many reach past the next spine
+  let lean = 0, over = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+    if (nx != null && end > RX[nx] + .01) over++; if (!at && j > 0) at = [sx(RX[i] + RW[i]/2*Math.cos(LEAN) + h*.8*Math.sin(LEAN)), sy(RY[i] + h - h*.8*Math.cos(LEAN)), N[i].path]; }); }
+  return {lean, over, at}; };
 dbg.__ivTapes = () => (SHELF.tapes || []).map(t => ({label: t.label, n: t.ids.length, at: t.segs.map(g => [sx((g.x0 + g.x1)/2), sy(g.by) + 2])}));
 function tapeAt(px, py){ if (view !== "shelf" || !SHELF.tapes) return -1; const x = wx(px), y = wy(py);
   for (let j = 0; j < SHELF.tapes.length; j++) for (const g of SHELF.tapes[j].segs) if (x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.by - 1 && y <= g.by + SB.board*.8 + 3/k) return j;
@@ -1702,7 +1710,7 @@ EXP.shelf = {
       if (x > W + 10 || x + w < -10 || by < -10 || by - h > H + 10) continue;
       const d = N[i], HI = shelfHi.length ? shelfHiMap() : null, hc = HI && HI.get(i); ctx.globalAlpha = (lit && !lit.has(i) && dim < 1 ? (sel >= 0 ? .22 : .7) : 1)*(HI && !hc ? .3 : 1);
       ctx.fillStyle = hc ? hc : d.level >= 3 ? lvFill(i, x, by - h, Math.max(w, h)) : hexHsl(aceHue(d), (hash(d.sub || d.ace, 3) - .5)*.2 + (hash(d.path, 5) - .5)*.12 - (d.level === 1 ? .08 : 0), d.level === 1 ? -.25 : 0);
-      if (RH[i] < 0) { ctx.save(); ctx.translate(x, by); ctx.rotate(.22); ctx.fillRect(0, -h, w, h); ctx.restore(); continue; }   // unlinked: leaning
+      if (RH[i] < 0) { ctx.save(); ctx.translate(x, by); ctx.rotate(LEAN); ctx.fillRect(0, -h, w, h); ctx.restore(); continue; }   // unlinked: leaning
       ctx.fillRect(x, by - h, w, h);
       if (w >= 3) { const ga = ctx.globalAlpha;   // dust on books untouched for two years; worn spines on books you keep coming back to
         const idle = d.mt ? (Date.now() - d.mt)/YEAR : 0, used = inn[i].length;
