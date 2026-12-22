@@ -5892,14 +5892,14 @@ let TRCOL = pref("iv-trcol", false) === true, TRTAB = null;
 /* the map resizes right away, before the browser paints: the 30 ms wait let one frame show the map re-centred on the new height before it jumped back (a blink) */
 function trailCol(c){ const r0 = cv.getBoundingClientRect(), tx0 = tx, ty0 = ty; TRCOL = c; save("iv-trcol", c); renderTrail();
   resize(); const r = cv.getBoundingClientRect(); tx = tx0 + (r0.left - r.left); ty = ty0 + (r0.top - r.top); draw(); placeAnitab(); }
-/* the tucked trail's tab is a vertical tab like Legend's and Animations', in the corner; the left stack (the legend, its tab, the Animations dock) leaves that corner free
+/* the tucked trail's tab, its chevron in a tab like Legend's and Animations', sits in the corner; the left stack (the legend, its tab, the Animations dock) leaves that corner free
    and holds its place on screen as the trail shows, tucks or goes. CSS does the sums from these two heights (styles.css, "--lfb") */
 function trailMeasure(){ const el = $("#trail");
   if (!el.hidden && el.offsetHeight) root.setCssProps({ "--trh": el.offsetHeight + "px" });
   if (TRTAB && !TRTAB.hidden && TRTAB.offsetHeight) root.setCssProps({ "--tth": TRTAB.offsetHeight + "px" }); }
 function renderTrail(){
   const el = $("#trail");
-  if (!TRTAB) { TRTAB = $("#main").createEl("button", { cls: "legtab trtab", text: "Trail", attr: { type: "button", "aria-label": "Show the trail", "aria-expanded": "false" } }); TRTAB.hidden = true; TRTAB.onclick = e => { e.stopPropagation(); trailCol(false); }; }
+  if (!TRTAB) { TRTAB = $("#main").createEl("button", { cls: "legtab trtab", attr: { type: "button", "aria-label": "Show the trail", "aria-expanded": "false" } }); setIcon(TRTAB, "chevron-down"); TRTAB.hidden = true;   /* .legtab turns it 180°: it reads as a chevron up */ TRTAB.onclick = e => { e.stopPropagation(); trailCol(false); }; }
   if (!trail.length && sel < 0) { el.hidden = true; TRTAB.hidden = true; root.classList.remove("trshow"); return; }
   if (TRCOL) { el.hidden = true; TRTAB.hidden = false; root.classList.remove("trshow"); trailMeasure(); return; } TRTAB.hidden = true;
   const items = [...trail]; if (sel >= 0) items.push(sel);
