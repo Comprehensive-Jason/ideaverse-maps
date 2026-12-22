@@ -1661,6 +1661,10 @@ function layoutShelf(){
   shTape = -1; SHELF = {rows, secs, calls, ghosts, tapes, index}; if (!$("#callpanel").hidden) renderCallIndex(); expBounds(40); }
 let shTape = -1;   // the subfolder tape under the pointer
 dbg.__ivShelfMaps = () => { const r = []; for (let i=0;i<n;i++) if (RW[i] && VV(i) && N[i].level >= 3 && out[i].length + inn[i].length > 4) r.push([sx(RX[i] + RW[i]/2), sy(RY[i] + Math.abs(RH[i])*.6), out[i].length + inn[i].length]); return r; };
+dbg.__ivShelfLean = () => { const by = new Map(); for (let i=0;i<n;i++) if (RW[i] && VV(i)) { const b = Math.round(RY[i] + Math.abs(RH[i])); if (!by.has(b)) by.set(b, []); by.get(b).push(i); }   // leaning books, and how many reach past the next spine
+  let lean = 0, over = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+    if (nx != null && end > RX[nx] + .01) over++; if (!at && j > 0) at = [sx(RX[i] + RW[i]/2*Math.cos(LEAN) + h*.8*Math.sin(LEAN)), sy(RY[i] + h - h*.8*Math.cos(LEAN)), N[i].path]; }); }
+  return {lean, over, at}; };
 dbg.__ivTapes = () => (SHELF.tapes || []).map(t => ({label: t.label, n: t.ids.length, at: t.segs.map(g => [sx((g.x0 + g.x1)/2), sy(g.by) + 2])}));
 function tapeAt(px, py){ if (view !== "shelf" || !SHELF.tapes) return -1; const x = wx(px), y = wy(py);
   for (let j = 0; j < SHELF.tapes.length; j++) for (const g of SHELF.tapes[j].segs) if (x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.by - 1 && y <= g.by + SB.board*.8 + 3/k) return j;
