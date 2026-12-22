@@ -5742,17 +5742,23 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
 function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
   const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, Hm = $("#main").clientHeight || h, m = 4, f = v => v.toFixed(1);
   const Rr = Math.max(Hm, 520) * .62, s3 = y => { const u = Math.max(-1, Math.min(1, (y + oy - Hm / 2) / Rr)); return 90 * (1 - Math.sqrt(1 - u * u)); }, s3Max = Math.max(s3(-oy), s3(Hm - oy));
-  const rowsAll = [...box.querySelectorAll(".rcr, .lkg")], inV = q => q.bottom > bxr.top + 2 && q.top < bxr.bottom - 2; for (const rr of rowsAll) rr.setCssProps({ "--rx": "0px", "--rr": "0rad" });
-  for (const rr of rowsAll) { const q = rr.getBoundingClientRect(); if (!q.height) continue; const cy_ = q.top + q.height / 2 - pr.top, dy = 4, sl = (s3(cy_ + dy) - s3(cy_ - dy)) / (2 * dy) * .6;
-    const lim = 7 / Math.max(40, q.width), ta = Math.max(-lim, Math.min(lim, Math.atan(sl)));   /* a wide row tilts less, so its far end never drifts into the next row (0.8.260) */
-    rr.setCssProps({ "--rx": (-s3(cy_) * .6).toFixed(1) + "px", "--rr": ta.toFixed(4) + "rad" }); }
-  let base = 1e9; for (const rr of rowsAll) { const q = rr.getBoundingClientRect(); if (!q.height || !inV(q)) continue; const cy_ = q.top + q.height / 2 - pr.top; base = Math.min(base, q.left - pr.left - 12 - (s3Max - s3(cy_)) * .6); }
+  const bt = bxr.top - pr.top, bb = bxr.bottom - pr.top, bl = bxr.left - pr.left, st = box.scrollTop, sx = box.scrollLeft;
+  /* each row's place in the panel from layout offsets, which ignore transforms: nothing is flattened to measure it, so a scroll moves rows along the curve
+     instead of letting them straighten and swing back (fork). All reads come before any write, so this costs one layout, not one per row */
+  const rowsAll = [...box.querySelectorAll(".rcr, .lkg")], geo = rr => { const h_ = rr.offsetHeight; if (!h_) return null; const own = rr.offsetParent === box;
+    return { t: bt + (own ? box.clientTop + rr.offsetTop : rr.offsetTop - box.offsetTop) - st, l: bl + (own ? box.clientLeft + rr.offsetLeft : rr.offsetLeft - box.offsetLeft) - sx, h: h_, w: rr.offsetWidth }; };
+  const G = rowsAll.map(geo), inV = q => q && q.t + q.h > bt + 2 && q.t < bb - 2;
+  rowsAll.forEach((rr, k_) => { const q = G[k_]; if (!q) return; const cy_ = q.t + q.h / 2, dy = 4, sl = (s3(cy_ + dy) - s3(cy_ - dy)) / (2 * dy) * .6;
+    const lim = 7 / Math.max(40, q.w), ta = Math.max(-lim, Math.min(lim, Math.atan(sl)));   /* a wide row tilts less, so its far end never drifts into the next row (0.8.260) */
+    rr.setCssProps({ "--rx": (-s3(cy_) * .6).toFixed(1) + "px", "--rr": ta.toFixed(4) + "rad" }); });
+  /* the left edge hugs the widest row in view: its shifted left end (left - s3·.6) less the curve's run to the panel's deepest point */
+  let base = 1e9; for (const q of G) { if (!inV(q)) continue; base = Math.min(base, q.l - 12 - s3Max * .6); }
   if (base > 1e8) base = m;
   const xl = y => base + (s3Max - s3(y)) * .6, xrr = y => w - m - s3(y) * .6 + 2;
   /* the edges come from the panel's own slots, not from whichever rows are in view, so scrolling never reshapes the panel (0.8.287) */
   const slotAng = y => { const dy = 4, sl = (s3(y + dy) - s3(y - dy)) / (2 * dy) * .6, lim = 7 / Math.max(40, bxr.width - 20); return Math.max(-lim, Math.min(lim, Math.atan(sl))); };
-  const bt = bxr.top - pr.top, bb = bxr.bottom - pr.top, scr = box.scrollHeight > box.clientHeight + 1, rin = rowsAll.filter(rr => { const q = rr.getBoundingClientRect(); return q.height && inV(q); });
-  const lastIn = rin.length ? rin[rin.length - 1].getBoundingClientRect() : null, lastY = scr || !lastIn ? bb - 6 - LH / 2 : lastIn.top + lastIn.height / 2 - pr.top;
+  const scr = box.scrollHeight > box.clientHeight + 1, rin = G.filter(inV);
+  const lastIn = rin.length ? rin[rin.length - 1] : null, lastY = scr || !lastIn ? bb - 6 - LH / 2 : lastIn.t + lastIn.h / 2;
   const aT = slotAng(bt + 11 + LH / 2), aB = slotAng(lastY); hd.setCssProps({ "--rh": aT.toFixed(4) + "rad" });
   const hx = hd.offsetLeft + hd.offsetWidth, hy = hd.offsetTop - 6, lx = xrr(lastY) - 12, ly = lastY + 19;
   const lineY = (ax, ay, a, x) => ay - Math.tan(a) * (ax - x), solve = (ax, ay, a, xf) => { let y = ay; for (let k_ = 0; k_ < 4; k_++) y = lineY(ax, ay, a, xf(y)); return y; };

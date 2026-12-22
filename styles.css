@@ -1804,8 +1804,9 @@ body.ivm-linkcolors.ivm-linkcolors .workspace [data-ivk="prop"],body.ivm-linkcol
 .ivm .ivm-recents.paired .rcl.rcrec::-webkit-scrollbar{display:none}
 .ivm .ivm-recents .rcl .rcr{flex:none}
 /* Recents rows grow a touch on hover (0.8.278, Nick) */
-.ivm .ivm-recents .rcr{transition:transform .12s ease}
-.ivm .ivm-recents .rcr:hover{transform:translateX(var(--rx,0px)) rotate(var(--rr,0rad)) scale(1.03)}
+/* only the grow eases: the curve's shift and tilt land at once, so a scrolled row never slides in from the straight (fork) */
+.ivm .ivm-recents .rcr{transition:scale .12s ease}
+.ivm .ivm-recents .rcr:hover{scale:1.03}
 
 /* other properties and collections are coral; a placeholder link (no note yet, itself, or a note the map doesn't hold) is a dashed outline, no fill,
    its text just barely below white (0.8.280, Nick) */
