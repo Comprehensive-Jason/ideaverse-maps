@@ -5903,14 +5903,19 @@ function addTrailGrip(el){
   const g = el.createDiv({ cls: "tgrip", attr: { title: "Drag up to lift the trail · double-click to reset", role: "separator", "aria-orientation": "horizontal", "aria-label": "Trail height" } });
   let y0 = 0, p0 = 0, on = false;
   g.addEventListener("pointerdown", e => { on = true; y0 = e.clientY; p0 = trailPad; g.setPointerCapture(e.pointerId); g.classList.add("on"); e.preventDefault(); });
-  g.addEventListener("pointermove", e => { if (on) setTrailPad(p0 + (y0 - e.clientY)); });
+  g.addEventListener("pointermove", e => { if (on) { setTrailPad(p0 + (y0 - e.clientY)); trailMeasure(); } });
   const stop = () => { if (!on) return; on = false; g.classList.remove("on"); save("iv-tpad", trailPad); };
   g.addEventListener("pointerup", stop); g.addEventListener("pointercancel", stop);
-  g.addEventListener("dblclick", () => { setTrailPad(0); save("iv-tpad", 0); }); }
+  g.addEventListener("dblclick", () => { setTrailPad(0); save("iv-tpad", 0); trailMeasure(); }); }
 /* the trail tucks away like the top bar (0.8.305): a chevron left of "Trail" tucks it, and a small tab in that same spot brings it back; your zoom and place stay */
 let TRCOL = pref("iv-trcol", false) === true, TRTAB = null;
-function trailCol(c){ const t0 = cv.getBoundingClientRect().top, l0 = cv.getBoundingClientRect().left, tx0 = tx, ty0 = ty; TRCOL = c; save("iv-trcol", c); renderTrail();
-  win.setTimeout(() => { resize(); const r = cv.getBoundingClientRect(); tx = tx0 + (l0 - r.left); ty = ty0 + (t0 - r.top); draw(); }, 30); }
+/* the map resizes right away, before the browser paints: the 30 ms wait let one frame show the map re-centred on the new height before it jumped back (a blink) */
+function trailCol(c){ const r0 = cv.getBoundingClientRect(), tx0 = tx, ty0 = ty; TRCOL = c; save("iv-trcol", c); renderTrail();
+  resize(); const r = cv.getBoundingClientRect(); tx = tx0 + (r0.left - r.left); ty = ty0 + (r0.top - r.top); draw(); placeAnitab(); }
+/* the tucked trail's tab, its chevron in a tab like Legend's and Animations', sits in the corner; the left stack (the legend, its tab, the Animations dock) leaves that corner free
+   and holds its place on screen as the trail shows, tucks or goes. CSS does the sums from the trail's height (styles.css, "--lfb") */
+function trailMeasure(){ const el = $("#trail");
+  if (!el.hidden && el.offsetHeight) root.setCssProps({ "--trh": el.offsetHeight + "px" }); }
 /* a plain mouse wheel scrolls the trail sideways (it took shift + wheel before); a sideways swipe, ctrl + wheel, or a trail that fits keeps the default */
 function trailWheel(e){ const el = e.currentTarget;
   if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
@@ -5919,12 +5924,11 @@ function trailWheel(e){ const el = e.currentTarget;
 function renderTrail(){
   const el = $("#trail");
   if (!el.dataset.ivwheel) { el.dataset.ivwheel = "1"; el.addEventListener("wheel", trailWheel, { passive: false }); }
-  if (!TRTAB) { TRTAB = $("#main").createEl("button", { cls: "trtab", attr: { type: "button", "aria-description": "Show the trail" } }); setIcon(TRTAB, "chevron-up"); TRTAB.hidden = true; TRTAB.onclick = e => { e.stopPropagation(); trailCol(false); }; }
-  if (!trail.length && sel < 0) { el.hidden = true; TRTAB.hidden = true; return; }
-  root.classList.toggle("trhid", !!TRCOL);
-  if (TRCOL) { el.hidden = true; TRTAB.hidden = false; return; } TRTAB.hidden = true;
+  if (!TRTAB) { TRTAB = $("#main").createEl("button", { cls: "legtab trtab", attr: { type: "button", "aria-label": "Show the trail", "aria-expanded": "false" } }); setIcon(TRTAB, "chevron-down"); TRTAB.hidden = true;   /* .legtab turns it 180°: it reads as a chevron up */ TRTAB.onclick = e => { e.stopPropagation(); trailCol(false); }; }
+  if (!trail.length && sel < 0) { el.hidden = true; TRTAB.hidden = true; root.classList.remove("trshow"); return; }
+  if (TRCOL) { el.hidden = true; TRTAB.hidden = false; root.classList.remove("trshow"); trailMeasure(); return; } TRTAB.hidden = true;
   const items = [...trail]; if (sel >= 0) items.push(sel);
-  el.hidden = false;
+  el.hidden = false; root.classList.add("trshow");
   html(el).v = `<button class="trcol" type="button" aria-description="Tuck the trail away"></button><span class="tl">Trail</span>` + items.map((j, idx) => [j, idx]).reverse().map(([j, idx], pos) => {   // newest on the left, older ones to the right
     const now = idx === items.length - 1 && sel >= 0, off = !baseOK(j);
     return (pos ? `<span class="ar">←</span>` : "") + `<button class="cr${now ? " now" : ""}${off ? " off" : ""}" data-ti="${idx}" title="${esc(N[j].title)}${off ? " (hidden by filters)" : ""}" ${off ? "disabled" : ""}>${lvDot(j)}<span>${esc(N[j].title)}</span></button>`;
@@ -5938,7 +5942,7 @@ function renderTrail(){
   $("#trclear").onclick = () => { trail = []; renderTrail(); };
   { const tc = el.querySelector(".trcol"); if (tc) { setIcon(tc, "chevron-down"); tc.onclick = e => { e.stopPropagation(); trailCol(true); }; } }
   el.scrollLeft = 0;
-  addTrailGrip(el);
+  addTrailGrip(el); trailMeasure();
 }
 // ---------- Edit mode (experimental, the road to 1.0): edit notes right on the map ----------
 // Two editors, each a real Obsidian editor (host.editCard): the main one on the left side (the centre card is gone since 0.8.195);
@@ -7347,6 +7351,7 @@ let ckwmSync = () => {};
   placeAnitab = () => { const lt = $("#legtab"), lg = $("#legend"), m = cv.parentElement.getBoundingClientRect(); let b = 14;
     if (lt && !lt.hidden && lt.offsetParent) b = m.bottom - lt.getBoundingClientRect().top + 8;
     else if (lg && !lg.classList.contains("collapsed") && lg.offsetParent) b = m.bottom - lg.getBoundingClientRect().top + 8;
+    else if (TRTAB && !TRTAB.hidden && TRTAB.offsetParent) b = m.bottom - TRTAB.getBoundingClientRect().top + 8;   // never over the trail's tab
     atab.style.bottom = Math.round(b) + "px"; };
   const avail = s_ => !s_[2].hidden, running = s_ => /❚❚|■/.test(s_[3].textContent);
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
