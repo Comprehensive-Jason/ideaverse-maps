@@ -1872,12 +1872,18 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .ivm .trail .trcol{appearance:none;background:none;border:0;box-shadow:none;height:auto;padding:2px;margin:0 2px 0 -8px;color:var(--muted);cursor:pointer;flex:none;display:inline-flex;align-items:center}
 .ivm .trail .trcol:hover{color:var(--accent)}
 .ivm .trail .trcol svg{width:15px;height:15px;display:block}
-.ivm .trtab svg{width:16px;height:16px;display:block}
-.ivm .trtab{position:absolute;left:4px;bottom:4px;z-index:40;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;color:var(--muted);background:color-mix(in srgb,var(--bg) 94%,transparent);border:1px solid var(--line);border-radius:8px;cursor:pointer}
-.ivm .trtab:hover{color:var(--accent)}   /* same as the top bar's chevron (.htab): only the chevron lights, the border stays (0.8.310) */
+/* tucked, the trail's tab is a vertical tab like Legend's and Animations' (it borrows .legtab), in the bottom-left corner. The left stack (the legend, its tab, the
+   Animations dock) always sits high enough to leave that corner free, and holds its place on screen as the trail shows, tucks or goes: shown, main is shorter by the
+   trail's height (--trh), so the stack drops by that much; tucked or gone, it doesn't (--trs). --trh and --tth (the tab's height) are measured (trailMeasure) */
+.ivm main{--lfb0:14px;--trs:var(--trh,37px);--lfb:calc(max(var(--lfb0), var(--lfb0) + var(--tth,66px) + 8px - var(--trh,37px)) + var(--trs))}
+.ivm.trshow:not(.ivm-land) main{--trs:0px}   /* a phone on its side hides the trail (.ivm-land): it takes no room then */
+.ivm main .legend,.ivm main .legtab{bottom:var(--lfb)}
+.ivm main .legtab.trtab{bottom:var(--lfb0);z-index:40}
 .ivm .trtab[hidden]{display:none}
-/* tucked, the trail's tab sits where its chevron was, bottom left, so the pointer doesn't travel to bring it back (0.8.306, Nick); the Legend tab steps up clear of it */
-.ivm.trhid main .legtab{bottom:40px}
+.ivm #animdock{bottom:var(--lfb);max-height:calc(100% - var(--lfb) - 14px)}
+@container ivm (max-width:760px){.ivm main{--lfb0:68px}   /* narrow panes keep the stack where it sat (68px) */
+.ivm #animdock{bottom:calc(14px + var(--trs));max-height:calc(100% - 28px - var(--trs))}
+.ivm div main.has-drawer .legtab.trtab:not([hidden]){display:block}}
 /* Display: mini headers over its groups (0.8.309) */
 .ivm .dlist .dmh{font:600 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;padding-top:8px;border-top:1px solid var(--line, rgba(127,127,127,.25))}
 /* Saved views: group headers in the Filter menu's header style (FOLDERS, COLLECTIONS): small gray mono capitals (0.8.313, Nick) */
