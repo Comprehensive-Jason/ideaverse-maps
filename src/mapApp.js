@@ -8426,14 +8426,12 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
             if (!seen.has(lk)) { seen.add(lk); e.c++; } } } }
       const byC = (a_, b_) => b_.c - a_.c || a_.full.localeCompare(b_.full); for (const e of all.values()) e.kids.sort(byC);
       TX = { all, top: [...all.values()].filter(e => e.depth === 0).sort(byC) }; };
-    // in search results, checked tags sit at the top; the order is set when the list opens, the search changes or Clear runs, not on every click
-    let ttop = null;
-    const render = keep => { index(); tl.empty(); const q_ = normTag(tq.value || "").toLowerCase(); const on_ = new Set(TSEL.map(t => t.toLowerCase())); if (keep !== true || !ttop) ttop = new Set(on_);
+    const render = () => { index(); tl.empty(); const q_ = normTag(tq.value || "").toLowerCase(); const on_ = new Set(TSEL.map(t => t.toLowerCase()));
       if (!TX.top.length) { tl.createDiv({ cls: "pn", text: "No tags in these notes." }); return; }
       const box = (host_, e) => { const cb = host_.createEl("input", { type: "checkbox" }); cb.checked = on_.has(e.full.toLowerCase());
-        cb.onchange = () => { const lk = e.full.toLowerCase(); TSEL = TSEL.filter(t => t.toLowerCase() !== lk); if (cb.checked) TSEL.push(e.full); save("iv-tags", TSEL); applyTS(); render(true); }; };
+        cb.onchange = () => { const lk = e.full.toLowerCase(); TSEL = TSEL.filter(t => t.toLowerCase() !== lk); if (cb.checked) TSEL.push(e.full); save("iv-tags", TSEL); applyTS(); render(); }; };
       const line = (host_, e, name) => { const l = host_.createEl("label", { cls: "bqv" }); box(l, e); l.createSpan({ cls: "t", text: name }); l.createSpan({ cls: "m", text: e.c.toLocaleString() }); };
-      if (q_) { const hits = [...TX.all.values()].filter(e => on_.has(e.full.toLowerCase()) || ttop.has(e.full.toLowerCase()) || e.full.toLowerCase().includes(q_)).sort((a_, b_) => ttop.has(b_.full.toLowerCase()) - ttop.has(a_.full.toLowerCase()) || b_.c - a_.c);
+      if (q_) { const hits = [...TX.all.values()].filter(e => on_.has(e.full.toLowerCase()) || e.full.toLowerCase().includes(q_)).sort((a_, b_) => on_.has(b_.full.toLowerCase()) - on_.has(a_.full.toLowerCase()) || b_.c - a_.c);
         for (const e of hits.slice(0, 200)) line(tl, e, e.full); if (hits.length > 200) tl.createDiv({ cls: "pn", text: `${(hits.length - 200).toLocaleString()} more: type more to narrow.` });
         if (!hits.length) tl.createDiv({ cls: "pn", text: "No match." }); gone(); return; }
       function gone(){ for (const t of TSEL) if (!TX.all.has(t.toLowerCase())) line(tl, { full: t, c: 0 }, t); }   // a pick no note carries now (renamed, or only archived) still shows, so it can be unticked
