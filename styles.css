@@ -50,7 +50,7 @@
 /* one look for popup parts (fork): a popup's title, the small labels over its sections, and its × close button.
    Change these, not the rules that use them. Colors resolve per theme, because each theme sets --ink and --muted on .ivm itself. */
 .ivm,.ivm-tip{--ttl-f:500 11px var(--mono); --ttl-ls:.1em; --ttl-c:var(--ink); --lbl-f:500 10px var(--mono); --lbl-ls:.14em; --lbl-c:var(--muted)}
-.ivm.ivm .ivm-x{border:none;background:none;box-shadow:none;border-radius:6px;color:var(--muted);font:400 18px/1 var(--body);padding:2px 6px;height:auto;cursor:pointer}
+.ivm.ivm .ivm-x{border:none;background:none;box-shadow:none;border-radius:6px;color:var(--muted);font:400 18px/1 var(--body);letter-spacing:normal;text-transform:none;padding:2px 6px;height:auto;cursor:pointer}
 .ivm.ivm .ivm-x:hover{color:var(--ink)}
 .ivm .ivm-probe{position:absolute;width:0;height:0;overflow:hidden;color:var(--probe);pointer-events:none}
 /* Cybertron: after Nick Milo's dark Obsidian theme. Levels: 5 yellow, 4 purple, 3 cyan, 2 pink, 1 gray; links below green */
