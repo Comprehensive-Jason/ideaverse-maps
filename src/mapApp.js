@@ -8535,7 +8535,10 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   // folded names line up in a row at the top, and the menu narrows to the lists still open
   // a fixed row of switches (Years, Folders, Collections, Bases), always in the same place, opens and folds each list; folded lists simply leave
   const fheads = doc.createElement("div"); fheads.className = "fheads"; FI.p.insertBefore(fheads, fcols); const fbreak = fcols.createDiv({ cls: "fbreak" });
-  const fitCols = () => { const all = [...fcols.querySelectorAll(":scope > .fcol")], open = all.filter(c => !c.classList.contains("shut")).length, openL = all.filter(c => !c.classList.contains("shut") && !c.classList.contains("ycol")).length; fbreak.hidden = !(open && open < all.length); FI.p.setCssProps({ "--fcn": String(Math.max(openL, 1.6)) }); if (!FI.p.hidden) placePop(FI.p); };   // also covers windows where the ResizeObserver is held back (a background window)
+  // the menu is never narrower than the row of switches, so the switches stay on one line (they used to wrap at the narrow width and jump back up as lists opened)
+  const rowW = () => { let w = 0, k = 0; for (const b of fheads.children) if (!b.hidden && b.offsetWidth) { w += b.offsetWidth; k++; } if (!w) return 0; const cs = win.getComputedStyle(FI.p);
+    return Math.ceil(w + (k - 1) * (parseFloat(win.getComputedStyle(fheads).columnGap) || 6) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)) + 1; };
+  const fitCols = () => { const all = [...fcols.querySelectorAll(":scope > .fcol")], open = all.filter(c => !c.classList.contains("shut")).length, openL = all.filter(c => !c.classList.contains("shut") && !c.classList.contains("ycol")).length; fbreak.hidden = !(open && open < all.length); FI.p.setCssProps({ "--fcn": String(Math.max(openL, 1.6)) }); if (!FI.p.hidden) { const w = rowW(); if (w) FI.p.setCssProps({ "--fhw": w + "px" }); placePop(FI.p); } };   // also covers windows where the ResizeObserver is held back (a background window)
   // each column (Folders, Collections, Bases) folds away under its name, so more of the map shows behind the menu
   for (const fc of fcols.querySelectorAll(":scope > .fcol")) { const pt = fc.querySelector(".fhd > .pt"); if (!pt) continue; const key = "iv-fshut-" + pt.textContent.trim().toLowerCase();
     pt.classList.add("fcolt"); pt.setAttribute("role", "button"); pt.tabIndex = 0;
@@ -8548,10 +8551,10 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     const hd_ = fc.querySelector(".fhd"); hd_.classList.add("fhdt"); hd_.addEventListener("click", e => { if (e.target.closest("button, input, select, label")) return; flip(e); }); }
   // a dot before each list's name while it's narrowing the map: Years when not every year shows, Folders when some are off, and so on
   { const live = { years: () => yrv(view) && (yrNarrow() || winSpan() > 0), folders: () => !$("#foldx").hidden, collections: () => colls.length > 0, mocs: () => !!MS, tags: () => !!TGS, properties: () => !!PRS, bases: () => BQ.length > 0 };
-    const dots = () => { for (const hb of fheads.querySelectorAll(".fhb")) { const f_ = live[hb.dataset.f]; const on_ = !!(f_ && f_()); hb.classList.toggle("live", on_); } };
+    const dots = () => { for (const hb of fheads.querySelectorAll(".fhb")) { const f_ = live[hb.dataset.f]; const on_ = !!(f_ && f_()); hb.classList.toggle("live", on_); } if (!FI.p.hidden) fitCols(); };
     fDots = dots; dots(); }
   $("#foldms").hidden = true; $("#collms").hidden = true; $("#foldms").classList.add("gone"); $("#collms").classList.add("gone"); $("#effbtn").setText("Light up areas and projects");
-  opener(FI, () => { renderFoldList(); renderCollList(true); syncColl(); });
+  opener(FI, () => { renderFoldList(); renderCollList(true); syncColl(); win.setTimeout(fitCols, 0); });
   // Display: links, theme, how scoring works
   const DI = popBtn("disp", "Display", "display");
   const dsec = (title, el) => { const w = DI.p.createDiv({ cls: "fsec" }); w.createDiv({ cls: "pt", text: title }); w.appendChild(el); };
