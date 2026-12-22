@@ -6522,7 +6522,7 @@ function select(i, fromTrail){ if (i !== sel) HUDI = -1;
   const d = N[i], up = [], down = [], rel = [], prop = [], upl = [], upTo = new Set();
   for (let q = 0; q < EOUT[i].length; q += 2) if (EOUT[i][q+1] === 1) upTo.add(EOUT[i][q]);   // notes named in this note's up property
   for (const j of new Set([...out[i], ...inn[i]])) if (vis[j]) { const kk = EKIND.get(i*n + j); (kk === 4 ? rel : kk === 5 ? prop : kk === 1 ? upl : N[j].level > d.level || (N[j].level === d.level && Y[j] < Y[i]) ? up : down).push(j); }
-  html(drawer).v = `<button class="x" id="dx">Close</button><button class="x dcol" id="dcol" title="Tuck the panel away; the note stays selected">›</button>
+  html(drawer).v = `<button class="x ivm-x" id="dx" aria-label="Close">×</button><button class="x dcol ivm-x" id="dcol" title="Tuck the panel away; the note stays selected">›</button>
     <h2>${esc(d.title)}</h2><div class="path">${esc(d.path)}${d.date ? " · " + esc(d.date) : ""}</div>
     <div class="lvl">Level ${d.level} · ${esc(LV[d.level].name)}</div>${axisValue(d) ? `<div class="lvl axv">${esc(axisValue(d))}</div>` : ""}${d.archive ? `<div class="lvl" style="margin-left:6px">Archive</div>` : ""}${view === "arc" ? `<div class="lvl axv" title="${esc(ARW[i])}">ARC · ${ARC_L[ARS[i]].name} · ${esc(ARW[i])}</div>` : ""}${view === "chord" ? `<div class="lvl axv">◯ ${esc(CHCAT[CHC[i]].short)}</div>` : ""}${view === "stars" && BOD[i] >= 0 ? `<div class="lvl axv">✦ ${esc(bodyLabel(i))}</div>` : ""}
     <div class="nums"><div><b>${d.body_in}</b><span>linked from</span></div><div><b>${d.body_out}</b><span>links to</span></div><div><b>${d.up_in}</b><span>link up to it</span></div><div><b>${d.score.toFixed(1)}</b><span>link score</span></div></div>
@@ -7312,7 +7312,7 @@ let ckwmSync = () => {};
     orbit: () => view === "cockpit" ? "The ship circles the note you're at, mostly left or right, now and then climbing or diving about 30°, and never quite level.\n\nIdea circles the note you're at; Ideaverse pulls back until the whole sky fits and circles all of it.\n\nCalm, Slow and Lively set the speed. G starts and stops it."
       : "The map drifts on its own: flat maps glide and breathe; globes and 3D maps turn.\n\nCalm, Slow and Lively (or Earth, Mercury and LYT Speed on a globe) set the speed. O starts and stops it." };
   for (const s_ of SECS) { const w = body.createDiv({ cls: "aniwrap", attr: { "data-a": s_[0] } }); const lb_ = w.createDiv({ cls: "anilbl", text: s_[1] }); if (AHELP[s_[0]]) win.setTimeout(() => { if (QHELP) QHELP(lb_, AHELP[s_[0]]); }, 0); w.appendChild(s_[2]); s_[2].classList.add("anisec"); s_.push(w); }
-  const col = head.createEl("button", { cls: "acol" });
+  const col = head.createEl("button", { cls: "acol ivm-x", text: "×" });
   // tucked: a vertical tab like the legend's, just above it (or above the open legend)
   const atab = cv.parentElement.createEl("button", { cls: "legtab anitab", text: "Animations", attr: { id: "anitab", "aria-label": "Show animations", "aria-expanded": "false" } });
   atab.onclick = () => setC(false);
@@ -7324,7 +7324,7 @@ let ckwmSync = () => {};
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
     const r = SECS.some(running); if (dock.classList.contains("running") !== r) { dock.classList.toggle("running", r); atab.classList.toggle("running", r); } };
   const mo = new MutationObserver(sync); for (const s_ of SECS) { mo.observe(s_[3], { childList: true, characterData: true, subtree: true }); mo.observe(s_[2], { attributes: true, attributeFilter: ["hidden", "class"] }); }
-  const setC = c => { dock.classList.toggle("collapsed", c); dock.hidden = c; atab.hidden = !c; if (c) placeAnitab(); col.setText(c ? "›" : "‹"); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
+  const setC = c => { dock.classList.toggle("collapsed", c); dock.hidden = c; atab.hidden = !c; if (c) placeAnitab(); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
   col.onclick = () => setC(!dock.classList.contains("collapsed"));
   // like the legend: a click on the dock's empty space tucks it away
   dock.addEventListener("click", e => { if (!e.target.closest("button, input, select, label, a, .seg, #tourctl, #tldate")) setC(true); });
@@ -7356,7 +7356,7 @@ function starLegend(){
   const key = mode === "ace" ? FOLD.map(a => `<div><i style="background:${SPAL[ACEC[a]]}"></i>${ACE_SYM[a] ? ACE_SYM[a].join(" ") : a}</div>`).join("")
     : mode === "time" ? `<div>${bar}old → new · ${fromY}–${NOW_Y}</div>` : `<div>${bar}${esc(ax ? ax.name : "")}: low → high</div>`;
   const ex = (txt) => `<div style="opacity:.85">${txt}</div>`;
-  return `<div class="lh"><span>Legend · Starfield</span><span class="lc" id="legclose" aria-hidden="true" title="Click anywhere to collapse">‹</span></div>`
+  return `<div class="lh"><span>Legend · Starfield</span><span class="lc ivm-x" id="legclose" aria-hidden="true" title="Click anywhere to collapse">×</span></div>`
     + `<div style="margin-top:2px;color:var(--ink)">Star color: ${mode === "ace" ? "folder" : mode === "time" ? "age" : esc(ax ? ax.name.toLowerCase() : "")}</div>` + key
     + (CLEAR() ? `<div style="margin-top:4px;color:var(--ink)">Every dot is a note · larger: higher level</div>` + ex(`Ringed dots: maps of maps and hubs (levels 4 and 5)`)
         + ex(`Tinted region: a galaxy, the notes that reach a hub (level 5) first`) + ex(`Nebulae: unlinked notes, by folder`) + (showArch && hasArch ? ex(`Ancient elliptical: archive`) : "")
@@ -7369,12 +7369,12 @@ function starLegend(){
 }
 function legend(){
   if (view === "stars") { html($("#legend")).v = starLegend(); return; }
-  if (view === "sense") { html($("#legend")).v = `<div class="lh"><span>Legend · Sensemakers</span><span class="lc" id="legclose" aria-hidden="true" title="Click anywhere to collapse">‹</span></div>`
+  if (view === "sense") { html($("#legend")).v = `<div class="lh"><span>Legend · Sensemakers</span><span class="lc ivm-x" id="legclose" aria-hidden="true" title="Click anywhere to collapse">×</span></div>`
     + LEVELS.slice(0,3).map(L => `<div><i style="background:linear-gradient(135deg,${GRAD[L.lv][0]},${GRAD[L.lv][1]});${lvSw(L.lv)}"></i>${L.lv} · ${L.name}</div>`).join("")
     + `<div><i style="background:${css.sl2}"></i>2 · Linked notes</div><div><i style="background:${css.sl1}"></i>1 · Unlinked notes</div>`
     + `<div style="margin-top:4px;color:var(--ink)">${senseSrc === "ai" ? `Placed by a one-time AI pass${SAI && SAI.date ? ` (${esc(SAI.date)})` : ""}` : "Placed by rules, no AI"}${syFull() ? "" : ` · ${SY0}–${SY1}`}</div><div style="opacity:.85">Left–right: reflection → expression</div><div style="opacity:.85">Up–down: bottom-up → top-down</div>`
     + `<div style="margin-top:4px;opacity:.85">▶ plays by month or week: each new note pops, streaks, drops or spirals to its spot</div>`; return; }
-  html($("#legend")).v = `<div class="lh"><span>${view === "spacetime" ? "Legend · Space-Time" : "Legend"}</span><span class="lc" id="legclose" aria-hidden="true" title="Click anywhere to collapse">‹</span></div>` + LEVELS.map(L => {
+  html($("#legend")).v = `<div class="lh"><span>${view === "spacetime" ? "Legend · Space-Time" : "Legend"}</span><span class="lc ivm-x" id="legclose" aria-hidden="true" title="Click anywhere to collapse">×</span></div>` + LEVELS.map(L => {
     const sw = L.lv >= 3 ? `background:linear-gradient(135deg,${GRAD[L.lv][0]},${GRAD[L.lv][1]});${lvSw(L.lv)}` : `background:${L.lv===2?css.l2:css.l1}`;
     return `<div><i style="${sw}"></i>${L.lv} · ${L.name} <span style="margin-left:auto;padding-left:10px">${(cnt[L.lv]||0).toLocaleString()}</span></div>`;
   }).join("") + (showArch && hasArch ? `<div><i style="background:none;border:1.5px solid ${css.muted}"></i>Archive (rings)</div>` : "") + `<div style="margin-top:4px"><i class="ln" style="border-color:${css.up}"></i>links above</div><div><i class="ln" style="border-color:${css.down}"></i>links below</div>` + (`<div><i class="ln" style="border-color:${css.upp}"></i>up property</div><div><i class="ln" style="border-color:${css.rel}"></i>related property</div><div><i class="ln" style="border-color:${css.prop}"></i>other properties (actors, director, by, next…)</div>`) + (focus >= 0 ? `<div><i class="ln" style="border-color:${css.muted};opacity:.5;border-top-width:1px"></i>links between the other notes in focus</div>` : "");
@@ -8740,7 +8740,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       mk("Instagram", b => copyGo(b, "https://www.instagram.com/"), "Copies the caption and opens Instagram; press + to post the " + (kind === "image" ? "picture" : "clip") + " from your vault");
       mk("TikTok", b => copyGo(b, "https://www.tiktok.com/upload"), "Copies the caption and opens TikTok's upload page; choose the " + (kind === "image" ? "picture" : "clip") + " from your vault");
       if (host.openFile) mk("Open", () => host.openFile(path), "Open it in Obsidian");
-      const x = card.createEl("button", { cls: "capx", text: "×", attr: { type: "button", "aria-label": "Close" } }); x.onclick = e => { e.stopPropagation(); URL.revokeObjectURL(url); cardOut(); }; };
+      const x = card.createEl("button", { cls: "capx ivm-x", text: "×", attr: { type: "button", "aria-label": "Close" } }); x.onclick = e => { e.stopPropagation(); URL.revokeObjectURL(url); cardOut(); }; };
     const stamp = () => { const d = new Date(), z = n_ => String(n_).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
     const saveIt = async (blob, ext, kind, vn = VN()) => { if (!host.saveCapture) return; capVN = vn; const name = `${stamp()} Maps of the Ideaverse${vn === "Ideaverse" ? "" : " " + vn}.${ext}`.replace(/[\\/:*?"<>|]/g, "-");
       try { const path = await host.saveCapture(name, await blob.arrayBuffer()); showCard(path, blob, kind); } catch (err) { showCard("Couldn't save: " + (err && err.message || err), blob, kind); } };
@@ -8954,7 +8954,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       ["j", "k", "l"].forEach((key, j) => LK[key] = () => { const bs = [...root.querySelectorAll("#driftseg button")].filter(vis_); const b_ = bs[j]; if (!b_) return false; b_.click(); if (!orbitOn()) hit("#dplay"); return true; });
       // ? opens a card of every key; Display ends with a row that opens it too
       const card = cv.parentElement.createDiv({ cls: "keycard", attr: { role: "dialog", "aria-label": "Keyboard shortcuts" } }); card.hidden = true;
-      const fillCard = () => { card.empty(); const hd = card.createDiv({ cls: "kch" }); hd.createSpan({ text: "Keyboard shortcuts" }); const x_ = hd.createEl("button", { cls: "kcx", text: "×", attr: { type: "button", "aria-label": "Close" } }); x_.onclick = () => { card.hidden = true; };
+      const fillCard = () => { card.empty(); const hd = card.createDiv({ cls: "kch" }); hd.createSpan({ text: "Keyboard shortcuts" }); const x_ = hd.createEl("button", { cls: "kcx ivm-x", text: "×", attr: { type: "button", "aria-label": "Close" } }); x_.onclick = () => { card.hidden = true; };
         const cols = card.createDiv({ cls: "kcc" }), sec = (t, rows) => { const c_ = cols.createDiv({ cls: "kcs" }); c_.createDiv({ cls: "pt", text: t }); for (const [k_, d_] of rows) { const r_ = c_.createDiv({ cls: "kcr" }); const kk = r_.createSpan({ cls: "kcks" }); for (const one of k_.split(" ")) kk.createEl("kbd", { text: one }); r_.createSpan({ text: d_ }); } };
         sec("Maps", [...KEYED()].map(([k_, ch]) => [k_, [...ch.childNodes].filter(x => !(x.classList && x.classList.contains("mkey"))).map(x => x.textContent).join("").trim()]).sort((a_, b_) => "1234567890-=[]\\".indexOf(a_[0]) - "1234567890-=[]\\".indexOf(b_[0])));
         sec("On the map", [["O", "Orbit on or off"], ["J K L", "Orbit slow, medium, fast"], ["A", "Show or tuck Animations"], ["W", "Wander Mode"], ["T", "Timelapse"], ["S", "Sync with the editor"], ["F", "Filter"], ["N", "Focus"], ["Z", "Zoom: Normal or Close-Up on the note"], ["V", "Saved views"], ["/", "Find a note"], ["Esc", "Close a menu, or let go of a note"], ["?", "This list"]]);
