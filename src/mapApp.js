@@ -8408,14 +8408,12 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     const ml = mc.createDiv({ cls: "mlist blist mlistf" });
     const MOCS = []; for (let i = 0; i < n; i++) if (N[i].level >= 3 && !ARCH[i]) MOCS.push(i);
     MOCS.sort((a_, b_) => N[b_].level - N[a_].level || (out[b_].length + inn[b_].length) - (out[a_].length + inn[a_].length) || N[a_].title.localeCompare(N[b_].title));
-    // checked MOCs sit at the top, but the order is set when the list opens, the search changes or Clear runs, not on every click, so rows hold still
-    let mtop = null;
-    const render = keep => { ml.empty(); syncD(); if (keep !== true || !mtop) mtop = new Set(MOCSEL); const q_ = (mq.value || "").trim().toLowerCase(); const on_ = new Set(MOCSEL);
-      const rows = MOCS.filter(i => on_.has(N[i].path) || mtop.has(N[i].path) || !q_ || N[i].title.toLowerCase().includes(q_)); rows.sort((a_, b_) => mtop.has(N[b_].path) - mtop.has(N[a_].path));
+    const render = () => { ml.empty(); syncD(); const q_ = (mq.value || "").trim().toLowerCase(); const on_ = new Set(MOCSEL);
+      const rows = MOCS.filter(i => on_.has(N[i].path) || !q_ || N[i].title.toLowerCase().includes(q_)); rows.sort((a_, b_) => on_.has(N[b_].path) - on_.has(N[a_].path));
       if (!MOCS.length) { ml.createDiv({ cls: "pn", text: "No maps yet (notes at Level 3 and up)." }); return; } if (!rows.length) { ml.createDiv({ cls: "pn", text: "No match." }); return; }
       for (const i of rows.slice(0, 250)) { const l = ml.createEl("label", { cls: "bqv" }); const cb = l.createEl("input", { type: "checkbox" }); cb.checked = on_.has(N[i].path);
         l.createSpan({ cls: "t", text: N[i].title }); l.createSpan({ cls: "m", text: "L" + N[i].level + " · " + (out[i].length + inn[i].length) });
-        cb.onchange = () => { MOCSEL = cb.checked ? [...MOCSEL, N[i].path] : MOCSEL.filter(x => x !== N[i].path); save("iv-mocs", MOCSEL); applyMS(); render(true); }; }
+        cb.onchange = () => { MOCSEL = cb.checked ? [...MOCSEL, N[i].path] : MOCSEL.filter(x => x !== N[i].path); save("iv-mocs", MOCSEL); applyMS(); render(); }; }
       if (rows.length > 250) ml.createDiv({ cls: "pn", text: `${(rows.length - 250).toLocaleString()} more: type to find one.` }); };
     const applyMS = () => { computeMS(); let c_ = 0; if (MS) for (let i = 0; i < n; i++) c_ += MS[i]; mn.setText(MS ? `${c_.toLocaleString()} notes` : ""); relayout(true, false, () => fitTarget()); syncTB(); };
     mq.addEventListener("input", render); mclr.onclick = e => { e.stopPropagation(); MOCSEL = []; save("iv-mocs", MOCSEL); applyMS(); render(); };
