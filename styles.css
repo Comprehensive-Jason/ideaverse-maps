@@ -2467,3 +2467,5 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 /* one look for every floating panel: the Animations dock, the legend, the key card and the see-through year menus match the other menus
    (12px corners, the background at 77% with a soft blur, the same shadow) */
 .ivm.ivm #animdock,.ivm.ivm .legend,.ivm.ivm .keycard,.ivm.ivm .mspop.seethru{border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+/* an open menu set aside for a moment while the toolbar measures its room */
+.ivm .mspop.ivm-unmeasured{display:none !important}
