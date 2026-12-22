@@ -7927,7 +7927,7 @@ function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBo
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
   if (dx) el.setCssProps({ "--popx": `${Math.round(dx)}px` }); }
 // …and again whenever an open one changes size (opening a list inside Filter widens it), so it never grows past the edge
-const popRO = new ResizeObserver(es => { for (const e of es) if (!e.target.hidden) placePop(e.target); });
+const popRO = new ResizeObserver(es => { for (const e of es) if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
 const popObs = new MutationObserver(ms => { let st = false;
   for (const m of ms) { const t = m.target; if (m.attributeName === "hidden" && t.classList.contains("mspop") && !t.hidden) { placePop(t); popRO.observe(t); }
     if (t.id === "drawer" || t.id === "legend" || t.id === "focusbar" || t.classList.contains("qx")) st = true; }
@@ -8479,7 +8479,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   // folded names line up in a row at the top, and the menu narrows to the lists still open
   // a fixed row of switches (Years, Folders, Collections, Bases), always in the same place, opens and folds each list; folded lists simply leave
   const fheads = doc.createElement("div"); fheads.className = "fheads"; FI.p.insertBefore(fheads, fcols); const fbreak = fcols.createDiv({ cls: "fbreak" });
-  const fitCols = () => { const all = [...fcols.querySelectorAll(":scope > .fcol")], open = all.filter(c => !c.classList.contains("shut")).length, openL = all.filter(c => !c.classList.contains("shut") && !c.classList.contains("ycol")).length; fbreak.hidden = !(open && open < all.length); FI.p.setCssProps({ "--fcn": String(Math.max(openL, 1.6)) }); if (!FI.p.hidden) placePop(FI.p); };
+  const fitCols = () => { const all = [...fcols.querySelectorAll(":scope > .fcol")], open = all.filter(c => !c.classList.contains("shut")).length, openL = all.filter(c => !c.classList.contains("shut") && !c.classList.contains("ycol")).length; fbreak.hidden = !(open && open < all.length); FI.p.setCssProps({ "--fcn": String(Math.max(openL, 1.6)) }); if (!FI.p.hidden) placePop(FI.p); };   // also covers windows where the ResizeObserver is held back (a background window)
   // each column (Folders, Collections, Bases) folds away under its name, so more of the map shows behind the menu
   for (const fc of fcols.querySelectorAll(":scope > .fcol")) { const pt = fc.querySelector(".fhd > .pt"); if (!pt) continue; const key = "iv-fshut-" + pt.textContent.trim().toLowerCase();
     pt.classList.add("fcolt"); pt.setAttribute("role", "button"); pt.tabIndex = 0;
