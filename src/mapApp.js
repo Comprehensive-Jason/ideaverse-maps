@@ -1263,6 +1263,9 @@ function arcHeaders(yTop){
 const CHX = new Float32Array(n), CHY = new Float32Array(n), CHC = new Int16Array(n);
 const CH_C = {x: WW/2, y: WH/2}, CH_R = 820;
 const CH_HUE = {"+":"#d99a2b", "Atlas":"#3f7fd0", "Calendar":"#2f9f78", "Efforts":"#d0503f", "x":"#8b8b95"};
+// any other top folder (PARA, Johnny Decimal, your own) takes the next color no ACE folder here is using, in folder order, instead of gray
+{ const PAL = ["#d99a2b","#3f7fd0","#2f9f78","#d0503f","#8a63d2","#2a9fa8","#c2569b","#8f9a2f"], used = new Set(FOLD.map(a => CH_HUE[a]).filter(Boolean)), free = PAL.filter(c => !used.has(c));
+  FOLD.filter(a => !CH_HUE[a]).forEach((a, j) => CH_HUE[a] = free[j % free.length]); }
 // tags (Bookshelf and Chord can group by them): a note's first tag decides; its first level is the group, its second the subgroup
 const HASTAGS = N.some(d => d.tags && d.tags.length);
 // Tags can be switched off (TMOFF: lowercase first levels; "" is No tag), on Treemap, Bookshelf and Chord alike.
@@ -1280,7 +1283,8 @@ const CHCAT_F = (() => {
   for (const d of N) by.set(key(d), (by.get(key(d)) || 0) + 1);
   const name = d => { const k_ = key(d); return d.archive || by.get(k_) >= 60 ? k_ : `${d.ace} · other`; };
   const cats = new Map(); N.forEach((d,i) => { const nm = name(d); if (!cats.has(nm)) cats.set(nm, {name:nm, ace: d.archive ? "x" : d.ace, ids:[]}); cats.get(nm).ids.push(i); });
-  const order = ["+","Atlas","Calendar","Efforts","x"], list = [...cats.values()].sort((a,b) => order.indexOf(a.ace) - order.indexOf(b.ace) || (a.name.endsWith("· other") - b.name.endsWith("· other")) || b.ids.length - a.ids.length);
+  // folders in FOLD's order (ACE first, then the rest A to Z), so each top folder's arcs sit together; root notes, then the archive, last
+  const rk = a => a === "x" ? 1e4 : FOLD.includes(a) ? FOLD.indexOf(a) : 1e3, list = [...cats.values()].sort((a,b) => rk(a.ace) - rk(b.ace) ||(a.name.endsWith("· other") - b.name.endsWith("· other")) || b.ids.length - a.ids.length);
   list.forEach((c, j) => { c.id = j; c.short = c.name === "x/z archive" ? c.name : c.name === "+" ? "+" : c.name === "+ · other" ? "+ · other" : c.name.includes(" · other") ? c.name : c.name.split("/").pop(); });
   return list; })();
 const CHCAT_T = (() => {   // one arc a year, oldest first; undated notes at the end
@@ -7424,6 +7428,12 @@ function legend(){
     const rows = Object.entries(PD).map(([dk, d]) => [d.col, d.name, cnt[dk] || 0]); if (globeOn()) rows.push([CR_COL, "The Creator's Continent", CREATOR.groups.reduce((t, g) => t + g.ids.length, 0)]);
     for (const [col, name, c] of rows) { if (!c) continue; const row = box.createDiv(); row.createEl("i", { attr: { style: `background:${col}` } }); row.appendText(`${name} · ${c.toLocaleString()}`); }
     box.createDiv({ text: "Filled dots are linked notes, rings are unlinked; maps and hubs keep their level shapes.", attr: { style: "white-space:normal;opacity:.85" } }); }
+  // folder colors: the maps that paint notes or arcs by top folder say which color is which folder, with the notes shown in each
+  if (["treemap", "mosaic", "shelf"].includes(view) || (view === "chord" && chordBy === "folders")) {
+    const cnt = new Map(); for (let i = 0; i < n; i++) { if (!vis[i]) continue; const d = N[i], k = d.archive ? "x" : d.ace; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const keys = [...FOLD.filter(a => a !== "x"), "(root)", "x"].filter(a => cnt.get(a));
+    if (keys.length) { const box = $("#legend").createDiv({ cls: "lghi" }); box.createDiv({ text: view === "chord" ? "Colors: each arc's top folder" : "Colors: each note's top folder" + (view !== "shelf" && FCOL() ? "" : " (maps and hubs keep their level colors)"), attr: { style: "color:var(--ink);white-space:normal" } });
+      for (const a of keys) { const row = box.createDiv(); row.createEl("i", { attr: { style: `background:${a === "(root)" ? "#7a8a99" : CH_HUE[a]}` } }); row.appendText(`${a === "x" ? "Archive" : a === "(root)" ? "Vault root" : a} · ${cnt.get(a).toLocaleString()}`); } } }
   if (expOn() && EXP[view].about) { const det = $("#legend").createEl("details", { cls: "lgabout" }); det.createEl("summary", { text: "How this map works" });   // the long explanation, folded away
     for (const para of EXP[view].about) det.createEl("p", { text: para }); det.addEventListener("click", e => e.stopPropagation()); }
   if (csphOn()) $("#legend").createDiv({ text: CSPH === "out" ? "Corona: every kind is a wedge of the globe (Level 5 toward the North Pole); the links between kinds arc out over the surface. Drag to turn it, scroll to zoom." : "Tesla: every kind is a wedge of a glass globe (Level 5 toward the North Pole); the links between kinds cross through the inside. Drag to turn it, scroll to zoom.", attr: { style: "margin-top:4px;opacity:.85;max-width:300px;white-space:normal" } });
