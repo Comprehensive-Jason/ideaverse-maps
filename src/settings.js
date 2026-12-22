@@ -71,6 +71,16 @@ export class MapsSettingTab extends PluginSettingTab {
       .setPlaceholder("year, rating").setValue((s.axisProps || ["year"]).join(", "))
       .onChange(async v => { s.axisProps = v.split(",").map(x => x.trim()).filter(Boolean); await p.saveSettings(); }));
 
+    new Setting(containerEl).setName("Sensemakers").setHeading();
+    // the folders or #tags that play each role; Efforts, Atlas/Sources, Calendar and + count without being listed
+    const roleList = (name, desc, key) => { const st = new Setting(containerEl).setName(name).setDesc(desc); st.addTextArea(t => t
+      .setPlaceholder("Folder/path or #tag, one per line").setValue((s[key] || []).join("\n"))
+      .onChange(async v => { s[key] = list(v); check(st, s[key].filter(x => !x.startsWith("#"))); await save(); })); check(st, (s[key] || []).filter(x => !x.startsWith("#"))); return st; };
+    roleList("Projects", "Notes you're making something with: they lean toward Expression. A #tag takes in every note carrying it, or a tag nested under it.", "senseProjects");
+    roleList("Sources", "Highlights, clippings and notes on what you read or watched: Reflection, and a little Top-down.", "senseSources");
+    roleList("Daily notes", "Daily notes and journals: Reflection, and strongly Bottom-up.", "senseDaily");
+    roleList("Inbox", "Fleeting notes and captures still waiting to be processed: a little Bottom-up.", "senseInbox");
+
     new Setting(containerEl).setName("PKM Planet").setHeading();
     new Setting(containerEl).setName("Map image").setDesc("A full-size PKM Planet image in your vault (PNG, JPG or WebP). Left empty, the map uses the smaller image built into the plugin.").addText(t => t
       .setPlaceholder("Folder/PKM Planet.png").setValue(s.planetImage || "")

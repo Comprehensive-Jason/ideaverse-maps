@@ -52,6 +52,7 @@ export const DEFAULTS = {
   l5Top: 0,               // the N highest-scoring notes become Level 5; 0 = scale with the vault
   l4MapLinks: 3, l3MinOut: 10, l3Density: 0.5, promoteL4: 6.5, promoteL3: 5.5, navJaccard: 0.7,
   weights: { body_in: 1.0, body_out: 0.6, up_in: 0.3, both: 0.8, coll_in: 0.0 },
+  senseProjects: [], senseSources: [], senseDaily: [], senseInbox: [],   // Sensemakers: your own folders or #tags for its four roles (LYT's Efforts, Atlas/Sources, Calendar and + work without them)
 };
 
 const under = (rel, prefixes) => prefixes.some(p => p && (rel === p || rel.startsWith(p + "/")));

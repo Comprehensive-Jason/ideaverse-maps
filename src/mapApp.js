@@ -876,17 +876,21 @@ const ARCH4 = [ // name, quadrant sign (x, y), soft fill, darker ink for text on
 const EXPR_COLL = new Set(["works","drafts","newsletters","scripts","posts","videos","projects","courses","products","talks","essays","articles"]);
 const REFL_COLL = new Set(["sources","books","movies","people","quotes","clippings","podcasts","highlights","reviews","journals","statements"]);
 
+// your own folders or #tags for its roles (Settings → Sensemakers), on top of LYT's: a folder holds the notes inside it, a #tag every note carrying it or a tag nested under it
+const SROLE = (() => { const r = (host.senseRoles && host.senseRoles()) || {}, m = l => (Array.isArray(l) ? l : []).map(v => String(v).trim()).filter(v => v && v !== "#");
+  return { projects: m(r.projects), sources: m(r.sources), daily: m(r.daily), inbox: m(r.inbox) }; })();
+const inRole = (d, l) => l.some(v => v.startsWith("#") ? (d.tags || []).some(t => { const k = String(t).toLowerCase(), w = v.slice(1).toLowerCase(); return k === w || k.startsWith(w + "/"); }) : d.path === v || d.path.startsWith(v + "/"));
 function senseRules(d, why){   // returns [x, y] in −1…1; `why` collects the reasons (for the note panel)
   const p = d.path, ti = d.title, w = Math.max((d.p && d.p.w) || 0, 1), sf = (d.p && d.p.sf) || [0,0,0,0,0,0];
   const [h, li, cb, fp, q, fl] = sf, c = new Set((d.collections || []).map(x => x.toLowerCase()));
   let x = 0, y = 0; const add = (ax, v, txt) => { if (!v) return; if (ax === "x") x += v; else y += v; if (why) why.push([ax, v, txt]); };
   // Reflection (−) ↔ Expression (+)
-  if (p.startsWith("Efforts/")) add("x", .9, "in Efforts");
+  if (p.startsWith("Efforts/")) add("x", .9, "in Efforts"); else if (inRole(d, SROLE.projects)) add("x", .9, "a project");
   if (p.includes("/Projects/Active/")) add("x", .3, "an active project");
   if (p.startsWith("Calendar/")) add("x", -.5, "in Calendar");
-  const daily = /Calendar\/(Days|Journal|Journals)\//.test(p);
+  const daily = /Calendar\/(Days|Journal|Journals)\//.test(p) || inRole(d, SROLE.daily);
   if (daily) add("x", -.3, "a daily or journal note");
-  const source = /Atlas\/Sources\/|Clippings|Readwise/.test(p);
+  const source = /Atlas\/Sources\/|Clippings|Readwise/.test(p) || inRole(d, SROLE.sources);
   if (source) add("x", -.7, "a source or clipping");
   if (p.startsWith("Atlas/")) add("x", -.25, "in Atlas");
   if ([...c].some(k => EXPR_COLL.has(k))) add("x", .6, "in a works collection");
@@ -906,7 +910,7 @@ function senseRules(d, why){   // returns [x, y] in −1…1; `why` collects the
   if (fl & 1 || d.rank != null) add("y", .2, "tracked with properties");
   if (source) add("y", .3, "processed from a source");
   if (daily) add("y", -1.1, "a daily or journal note");
-  if (p.startsWith("+/")) add("y", -.4, "in the inbox");
+  if (p.startsWith("+/") || inRole(d, SROLE.inbox)) add("y", -.4, "in the inbox");
   if (d.level === 1) add("y", -.3, "not linked yet");
   if (w > 250 && !h && li < 3) add("y", -.5, "long free-flowing prose");
   if (/\b(spark|freewrite|journal|musing|thought)\b/i.test(ti)) add("y", -.3, "a spark or freewrite");
