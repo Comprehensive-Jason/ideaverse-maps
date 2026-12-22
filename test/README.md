@@ -26,3 +26,7 @@ python3 test/visual-compare.py before after
 ```
 
 Only one Obsidian can run at a time (the debugging port is fixed).
+
+## Scanner checks
+
+`node test/scan-tidy.mjs` runs the scan on a few in-memory notes, without Obsidian, and checks emoji tags in the text, headings, questions, and status and due properties.
