@@ -2456,4 +2456,4 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 /* Filter → Tags: nested tags sit under their parent, a step in */
 .ivm .blist .tgb > .tgb{margin-left:14px}
 .ivm .blist .tgb > label.bqv{padding-left:40px}
-.ivm .blist .tgb > summary input{margin:0}
+.ivm .blist.tlist input{margin:0}
