@@ -1874,11 +1874,12 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .ivm .trail .trcol svg{width:15px;height:15px;display:block}
 /* tucked, the trail's chevron sits in a tab like Legend's and Animations' (it borrows .legtab), in the bottom-left corner. The left stack (the legend, its tab, the
    Animations dock) always sits high enough to leave that corner free, and holds its place on screen as the trail shows, tucks or goes: shown, main is shorter by the
-   trail's height (--trh), so the stack drops by that much; tucked or gone, it doesn't (--trs). --trh and --tth (the tab's height) are measured (trailMeasure) */
-.ivm main{--lfb0:14px;--trs:var(--trh,37px);--lfb:calc(max(var(--lfb0), var(--lfb0) + var(--tth,66px) + 8px - var(--trh,37px)) + var(--trs))}
+   trail's height (--trh, measured in trailMeasure), so the stack drops by that much; tucked or gone, it doesn't (--trs). The tab has a fixed height (--tth), so the stack
+   knows its room before the tab has ever shown */
+.ivm main{--lfb0:14px;--tth:39px;--trs:var(--trh,41px);--lfb:calc(max(var(--lfb0), var(--lfb0) + var(--tth) + 8px - var(--trh,41px)) + var(--trs))}
 .ivm.trshow:not(.ivm-land) main{--trs:0px}   /* a phone on its side hides the trail (.ivm-land): it takes no room then */
 .ivm main .legend,.ivm main .legtab{bottom:var(--lfb)}
-.ivm main .legtab.trtab{bottom:var(--lfb0);z-index:40}
+.ivm main .legtab.trtab{bottom:var(--lfb0);z-index:40;height:var(--tth);box-sizing:border-box;padding:0 6px;display:flex;align-items:center;justify-content:center}
 .ivm main .legtab.trtab svg{width:13px;height:13px;display:block}   /* the chevron alone, no name: the tab keeps the Legend tab's width */
 .ivm .trtab[hidden]{display:none}
 .ivm #animdock{bottom:var(--lfb);max-height:calc(100% - var(--lfb) - 14px)}
