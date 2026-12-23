@@ -1678,7 +1678,7 @@ function layoutShelf(){
             if (m !== i) { settle(); const gw = width(m), gh = height(m); if (x + gw > x0 + SB.W) { row++; x = x0; } ghosts.push({m, x, w: gw, h: gh, by: baseY(row)}); calls.push({x, y: baseY(row), t: `${hubN}.${mapN}`, i: m}); x += gw + .6; used = true; put(i); continue; }   // the map lives on another shelf: a ghost of it starts the run
             put(i); calls.push({x: RX[i], y: RY[i] + RH[i], t: `${hubN}.${mapN}`, i}); continue; }
           noteN++; put(i); }
-        if (loose.length) { x += 10; for (const i of loose) put(i, true); }
+        for (const i of loose) put(i, true);   // notes on no map lean right after the last run: the tilt parts them, so no extra space
       }
     } else {
       const groups = [["Calendar", i => !ARCH[i] && N[i].ace === "Calendar"], ["Efforts", i => !ARCH[i] && N[i].ace === "Efforts"], ["x", i => !ARCH[i] && N[i].ace === "x"], ["Archive", i => !!ARCH[i]]];
@@ -1693,11 +1693,12 @@ function layoutShelf(){
 let shTape = -1;   // the subfolder tape under the pointer
 dbg.__ivShelfMaps = () => { const r = []; for (let i=0;i<n;i++) if (RW[i] && VV(i) && N[i].level >= 3 && out[i].length + inn[i].length > 4) r.push([sx(RX[i] + RW[i]/2), sy(RY[i] + Math.abs(RH[i])*.6), out[i].length + inn[i].length]); return r; };
 dbg.__ivShelfLean = () => { const by = new Map(); for (let i=0;i<n;i++) if (RW[i] && VV(i)) { const b = Math.round(RY[i] + Math.abs(RH[i])) + (RX[i] > SB.W + SB.gap/2 ? .5 : 0); if (!by.has(b)) by.set(b, []); by.get(b).push(i); }   // leaning books, and how many reach past the next spine
-  let lean = 0, over = 0, mixed = 0, gap = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+  let lean = 0, over = 0, mixed = 0, gap = 0, lead = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+    const pv = r[j - 1]; if (pv != null && RH[pv] >= 0) lead = Math.max(lead, RX[i] - RX[pv] - RW[pv]);   /* the widest space at the foot between an upright book and the leaning one after it */
     if (nx != null && RH[nx] >= 0) gap = Math.max(gap, RX[nx] - end);   /* the widest space between a leaning top and the upright book after it */
     if (nx != null && RH[nx] >= 0 && SHGRP.has(i) && SHGRP.get(i) === SHGRP.get(nx)) mixed++;   /* an upright book right after a leaning one, in the same group */
     if (nx != null && (RH[nx] < 0 ? RX[i] + RW[i]/Math.cos(LEAN) : end) > RX[nx] + .01) over++;   /* a leaning neighbor is parallel: it only has to clear this book's own thickness */ if (!at && j > 0) at = [sx(RX[i] + RW[i]/2*Math.cos(LEAN) + h*.8*Math.sin(LEAN)), sy(RY[i] + h - h*.8*Math.cos(LEAN)), N[i].path]; }); }
-  return {lean, over, mixed, gap: Math.round(gap*100)/100, at}; };
+  return {lean, over, mixed, gap: Math.round(gap*100)/100, lead: Math.round(lead*100)/100, at}; };
 dbg.__ivTapes = () => (SHELF.tapes || []).map(t => ({label: t.label, n: t.ids.length, at: t.segs.map(g => [sx((g.x0 + g.x1)/2), sy(g.by) + 2])}));
 function tapeAt(px, py){ if (view !== "shelf" || !SHELF.tapes) return -1; const x = wx(px), y = wy(py);
   for (let j = 0; j < SHELF.tapes.length; j++) for (const g of SHELF.tapes[j].segs) if (x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.by - 1 && y <= g.by + SB.board*.8 + 3/k) return j;
