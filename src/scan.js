@@ -48,11 +48,19 @@ export const DEFAULTS = {
   mapCollections: ["Maps", "Views"],   // notes listed in these collections count as maps
   upProps: ["up"], relatedProps: ["related"], collectionProps: ["collections"], rankProps: ["rank"],   // property names (any capitalization); a note may use any of a list
   mdLinks: false,         // also count markdown links to notes ([text](Note.md)); off by default
+  folderColors: [],       // "folder: #hex" lines: your own color for a top folder on the folder-colored maps
   fileDates: true,        // a note with no created date and no date in its name is dated by when its file was made
   l5Top: 0,               // the N highest-scoring notes become Level 5; 0 = scale with the vault
   l4MapLinks: 3, l3MinOut: 10, l3Density: 0.5, promoteL4: 6.5, promoteL3: 5.5, navJaccard: 0.7,
   weights: { body_in: 1.0, body_out: 0.6, up_in: 0.3, both: 0.8, coll_in: 0.0 },
 };
+
+/** Folder colors from "folder: color" lines: top folder in lower case → #rrggbb. A # is optional, #abc works, and a line that isn't a color is skipped. */
+export const folderColorMap = l => { const m = new Map();
+  for (const v of Array.isArray(l) ? l : []) { const s = String(v), at = s.lastIndexOf(":"); if (at < 0) continue;
+    const f = s.slice(0, at).trim().split("/")[0].trim().toLowerCase(), c = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.slice(at + 1).trim());
+    if (f && c) m.set(f, "#" + (c[1].length === 3 ? c[1].replace(/./g, x => x + x) : c[1]).toLowerCase()); }
+  return m; };
 
 const under = (rel, prefixes) => prefixes.some(p => p && (rel === p || rel.startsWith(p + "/")));
 const base = p => p.slice(p.lastIndexOf("/") + 1);

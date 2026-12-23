@@ -1,4 +1,4 @@
-import { PluginSettingTab, Setting, TFolder, normalizePath } from "obsidian";
+import { PluginSettingTab, Setting, TFolder, debounce, normalizePath } from "obsidian";
 import { DEFAULTS, dateKeys } from "./scan.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => normalizePath(s)).filter(s => s && s !== "/");
@@ -50,6 +50,12 @@ export class MapsSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName("Markdown links").setDesc("Also count markdown-style links to notes, [text](folder/Note.md), the kind some tools write. Off by default: most vaults link with [[wikilinks]].")
       .addToggle(t => t.setValue(!!s.mdLinks).onChange(async v => { s.mdLinks = v; await save(); }));
+
+    new Setting(containerEl).setName("Colors").setHeading();
+    { const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true), st = new Setting(containerEl).setName("Folder colors")
+        .setDesc("Your own color for a top folder on the maps that color notes by folder (Treemap, Mosaic, Bookshelf, Chord, Tesla). One per line, folder then color: 2 - Areas: #3f7fd0. Folders you leave out take the next color from the built-in list.");
+      st.addTextArea(t => t.setPlaceholder("Projects: #d0503f\nAreas: #2f9f78").setValue((s.folderColors || []).join("\n"))
+        .onChange(async v => { s.folderColors = v.split("\n").map(x => x.trim()).filter(Boolean); await p.saveSettings(); remount(); })); }
 
     new Setting(containerEl).setName("Emoji labels").setHeading();
     new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.")
