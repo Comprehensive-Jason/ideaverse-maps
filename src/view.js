@@ -234,6 +234,8 @@ export async function mountInto(owner, el, opts) {
     wayHome: () => plugin.settings.wayHome || (plugin.settings.homeNotes || []).find(h => !isTag(h)) || "",
     // Sensemakers: the folders and #tags you gave each role (Settings → Sensemakers)
     senseRoles: () => { const s = plugin.settings; return { projects: s.senseProjects || [], sources: s.senseSources || [], daily: s.senseDaily || [], inbox: s.senseInbox || [] }; },
+    // status tags: last tag levels (🟥, done) that nested-tag groups fold into the tag above them
+    statusTags: () => plugin.settings.statusTags || [],
     // filter by a base's view: every base in the vault with its views, and the notes a view holds (read from the .base file; see baseq.js)
     baseList: async () => { const q = plugin.baseQ || (plugin.baseQ = new BaseQ(app)); const list = q.listBases();
       for (const b of list) { const r = await q.readBase(b.path); b.err = r ? r.err || null : "the file"; b.views = r ? r.views.map(v => ({ name: v.name, type: v.type, err: v.err, ctx: v.ctx })) : []; } return list; },

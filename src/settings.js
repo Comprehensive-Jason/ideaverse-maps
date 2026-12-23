@@ -1,4 +1,4 @@
-import { PluginSettingTab, Setting, TFolder, normalizePath } from "obsidian";
+import { PluginSettingTab, Setting, TFolder, debounce, normalizePath } from "obsidian";
 import { DEFAULTS, dateKeys, isTag } from "./scan.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
@@ -58,6 +58,12 @@ export class MapsSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("New tab").setDesc("Where Ctrl-click (⌘-click on a Mac) and middle-click on a note open it. It opens in the background when “Always focus new tabs” is off in the editor settings.")
       .addDropdown(d => d.addOptions({ left: "Left sidebar, top", "left-bottom": "Left sidebar, bottom", right: "Right sidebar, top", "right-bottom": "Right sidebar, bottom", main: "Main window" })
         .setValue(s.newTabWhere || "left").onChange(async v => { s.newTabWhere = v; await p.saveSettings(); }));
+
+    new Setting(containerEl).setName("Tags").setHeading();
+    { const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true);
+      new Setting(containerEl).setName("Status tags").setDesc("The last part of a nested tag that marks a status, like 🟥 or done. When Treemap, Bookshelf or Chord show nested tags, #input/video/🟥 then groups with #input/video instead of getting its own box. One per line; a # is optional.")
+        .addTextArea(t => t.setPlaceholder("🟥\n🟨\n🟩").setValue((s.statusTags || []).join("\n"))
+          .onChange(async v => { s.statusTags = v.split(/[\n,]/).map(x => x.trim()).filter(Boolean); await p.saveSettings(); remount(); })); }
 
     new Setting(containerEl).setName("Emoji labels").setHeading();
     new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.")
