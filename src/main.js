@@ -35,7 +35,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
       this.addCommand({ id, name, checkCallback: checking => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false;
         if (!checking) void this.openNoteIn(f.path, which); return true; } });
     this.addCommand({ id: "rescan", name: "Rescan the vault", callback: () => { void this.rescan(); } });
-    this.addSettingTab(new MapsSettingTab(this.app, this));
+    this.addSettingTab(this.settingTab = new MapsSettingTab(this.app, this));
     registerBases(this);   // the map as a view inside any base (Obsidian 1.10+)
     registerLinkColors(this);   // every link in every note colored by Idea Emergence, when Display asks (0.8.234)
     /* the dev layout (⌘⌥⌃K) is retired (0.8.351): its saved menu layout is cleared, so the maps menu is the default for everyone: Emergence, Ideaverse, Starfield, Calendar */
@@ -83,14 +83,39 @@ export default class IdeaverseMapsPlugin extends Plugin {
   }
   async saveSettings() { await this.saveData(this.data); }
 
+  /** Sync (or anything outside Obsidian) changed data.json (Obsidian 1.5.7+). Without this the plugin kept the copy it loaded at startup
+      and wrote all of it back on the next map tweak, so a device that opened first put its old settings and choices on every other device.
+      Now the file wins, except for choices made here that haven't been saved yet; then open maps redraw, with a rescan if settings changed. */
+  async onExternalSettingsChange() {
+    const saved = (await this.loadData()) || {};
+    const before = JSON.stringify(this.data);
+    const state = Object.assign({}, saved.state || {});
+    for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
+    const newSettings = saved.settings && JSON.stringify(saved.settings) !== JSON.stringify(this.data.settings);
+    if (newSettings) { const s = this.data.settings;
+      if (s) { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, saved.settings); }   // in place: an open settings tab holds this object
+      else this.data.settings = saved.settings; }
+    this.data.state = state;
+    if (JSON.stringify(this.data) === before) return;
+    setCover(state["iv-cover"] === true);
+    if (newSettings) {
+      const tab = this.settingTab;
+      if (tab && tab.containerEl.isConnected) tab.display();
+      this.graph = null; this.dirty = false; this.changed = new Set();
+      for (const v of this.basesViews || []) await v.reload();
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof MapView && leaf.view.map) await leaf.view.reload();
+  }
+
   /** The map's own remembered choices (view, theme, filters…), saved with the plugin's data. */
   get store() {
     return {
       get: key => this.data.state[key],
       set: (key, value) => {
         if (value === undefined) delete this.data.state[key]; else this.data.state[key] = value;
+        (this.unsaved ||= new Set()).add(key);   // kept if Sync brings a newer file before this save goes out
         window.clearTimeout(this.saveTimer);
-        this.saveTimer = window.setTimeout(() => { void this.saveData(this.data); }, 800);
+        this.saveTimer = window.setTimeout(() => { this.unsaved = new Set(); void this.saveData(this.data); }, 800);
       },
     };
   }
