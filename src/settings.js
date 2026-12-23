@@ -65,6 +65,12 @@ export class MapsSettingTab extends PluginSettingTab {
         .addTextArea(t => t.setPlaceholder("🟥\n🟨\n🟩").setValue((s.statusTags || []).join("\n"))
           .onChange(async v => { s.statusTags = v.split(/[\n,]/).map(x => x.trim()).filter(Boolean); await p.saveSettings(); remount(); })); }
 
+    new Setting(containerEl).setName("Colors").setHeading();
+    { const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true), st = new Setting(containerEl).setName("Folder colors")
+        .setDesc("Your own color for a top folder on the maps that color notes by folder (Treemap, Mosaic, Bookshelf, Chord, Tesla). One per line, folder then color: 2 - Areas: #3f7fd0. Folders you leave out take the next color from the built-in list.");
+      st.addTextArea(t => t.setPlaceholder("Projects: #d0503f\nAreas: #2f9f78").setValue((s.folderColors || []).join("\n"))
+        .onChange(async v => { s.folderColors = v.split("\n").map(x => x.trim()).filter(Boolean); await p.saveSettings(); remount(); })); }
+
     new Setting(containerEl).setName("Emoji labels").setHeading();
     new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.")
       .addText(t => t.setPlaceholder("Atlas/Bases/Recents.base").setValue(s.emojiBase || "").onChange(async v => { s.emojiBase = v.trim(); await p.saveSettings(); }));

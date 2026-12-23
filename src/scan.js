@@ -51,6 +51,7 @@ export const DEFAULTS = {
   markEarned: false,      // draw Level 3+ notes that got there by links alone pale, so named maps stand out
   mdLinks: false,         // also count markdown links to notes ([text](Note.md)); off by default
   statusTags: [],         // last tag levels (🟥, done) that fold into the tag above them when the maps group by nested tags
+  folderColors: [],       // "folder: #hex" lines: your own color for a top folder on the folder-colored maps
   fileDates: true,        // a note with no created date and no date in its name is dated by when its file was made
   l5Top: 0,               // the N highest-scoring notes become Level 5; 0 = scale with the vault
   l4MapLinks: 3, l3MinOut: 10, l3Density: 0.5, promoteL4: 6.5, promoteL3: 5.5, navJaccard: 0.7,
@@ -62,6 +63,12 @@ export const DEFAULTS = {
 export const statusSet = l => new Set((Array.isArray(l) ? l : []).map(v => String(v).trim().replace(/^#/, "").replace(/\/+$/, "").split("/").pop().trim().toLowerCase()).filter(Boolean));
 /** A tag with its trailing status levels folded into the tag above them (#input/video/🟥 → input/video). A tag that is only a status stays itself. */
 export const foldStatus = (tag, set) => { const p = String(tag).split("/"); while (p.length > 1 && set.has(p[p.length - 1].toLowerCase())) p.pop(); return p.join("/"); };
+/** Folder colors from "folder: color" lines: top folder in lower case → #rrggbb. A # is optional, #abc works, and a line that isn't a color is skipped. */
+export const folderColorMap = l => { const m = new Map();
+  for (const v of Array.isArray(l) ? l : []) { const s = String(v), at = s.lastIndexOf(":"); if (at < 0) continue;
+    const f = s.slice(0, at).trim().split("/")[0].trim().toLowerCase(), c = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.slice(at + 1).trim());
+    if (f && c) m.set(f, "#" + (c[1].length === 3 ? c[1].replace(/./g, x => x + x) : c[1]).toLowerCase()); }
+  return m; };
 
 const under = (rel, prefixes) => prefixes.some(p => p && (rel === p || rel.startsWith(p + "/")));
 /** Folder settings also take #tags: "#map" holds every note tagged #map, or a tag nested under it (#map/draft), any capitalization. */

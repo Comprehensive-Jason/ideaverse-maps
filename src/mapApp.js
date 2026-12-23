@@ -1,7 +1,7 @@
 /* Maps of the Ideaverse: the map itself. Ported from the standalone HTML map (index.html) with its logic intact:
    the page's code runs inside the plugin's view, scoped to `root`, with Obsidian handling storage, events and notes. */
 import { Menu, Notice, Platform, sanitizeHTMLToDom, setIcon } from "obsidian";
-import { foldStatus, hasTag, isTag, parseDay, statusSet } from "./scan.js";
+import { folderColorMap, foldStatus, hasTag, isTag, parseDay, statusSet } from "./scan.js";
 import { LEAD_EMO, LINKHELP, LVGRAD, setCover } from "./spot.js";
 import { MK_CLASSIC, MK_DEFAULT, mkDefs, mkRender, mkSvg, mkValid } from "./mark.js";
 
@@ -1275,8 +1275,10 @@ function arcHeaders(yTop){
 const CHX = new Float32Array(n), CHY = new Float32Array(n), CHC = new Int16Array(n);
 const CH_C = {x: WW/2, y: WH/2}, CH_R = 820;
 const CH_HUE = {"+":"#d99a2b", "Atlas":"#3f7fd0", "Calendar":"#2f9f78", "Efforts":"#d0503f", "x":"#8b8b95"};
-// any other top folder (PARA, Johnny Decimal, your own) takes the next color no ACE folder here is using, in folder order, instead of gray
-{ const PAL = ["#d99a2b","#3f7fd0","#2f9f78","#d0503f","#8a63d2","#2a9fa8","#c2569b","#8f9a2f"], used = new Set(FOLD.map(a => CH_HUE[a]).filter(Boolean)), free = PAL.filter(c => !used.has(c));
+// a top folder you gave a color (Settings → Folder colors) takes it, ACE folders included; any other top folder (PARA, Johnny Decimal, your own)
+// takes the next color no folder here is using yet, in folder order, instead of gray
+{ const own = folderColorMap(host.folderColors ? host.folderColors() : []); for (const a of FOLD) { const c = own.get(a.toLowerCase()); if (c) CH_HUE[a] = c; }
+  const PAL = ["#d99a2b","#3f7fd0","#2f9f78","#d0503f","#8a63d2","#2a9fa8","#c2569b","#8f9a2f"], used = new Set(FOLD.map(a => CH_HUE[a]).filter(Boolean)), free0 = PAL.filter(c => !used.has(c)), free = free0.length ? free0 : PAL;
   FOLD.filter(a => !CH_HUE[a]).forEach((a, j) => CH_HUE[a] = free[j % free.length]); }
 // tags (Bookshelf and Chord can group by them): a note's first tag decides; its first level is the group, its second the subgroup
 const HASTAGS = N.some(d => d.tags && d.tags.length);
