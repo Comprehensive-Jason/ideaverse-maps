@@ -1617,12 +1617,15 @@ function layoutShelf(){
       if (x + (lean ? w*c + h*s : w) > x0 + SB.W) { row++; x = x0; } const by = baseY(row);
       RX[i] = x; RW[i] = w; RH[i] = h; RY[i] = by - h; EX[i] = x + w/2; EY[i] = by - h; x += (lean ? w/c : w) + .6; used = true;   // links land on the top of the spine, where you can see them
       if (lean) { tail = Math.max(0, w*c + h*s - w/c); RH[i] = -h; EX[i] = RX[i] + w/2*c + h*s; EY[i] = by - h*c; } };
+    // within each group (a letter, year, subfolder, tag, or the root notes and the inbox), the upright books first and its leaning books after them, in the same order
+    const leanLast = (ids, grp) => { const out_ = []; for (let j = 0; j < ids.length;) { const g = grp(ids[j]); let e = j; while (e < ids.length && grp(ids[e]) === g) e++; const run = ids.slice(j, e);
+      out_.push(...run.filter(i => N[i].level !== 1), ...run.filter(i => N[i].level === 1)); j = e; } ids.splice(0, ids.length, ...out_); };
     const section = (label) => { newRow(); secs.push({label, x: x0, y: baseY(row) - SB.SH - 4}); };
     // Shelve by A–Z, Created or Modified: one run per section, with a marker where the letter or year changes
     const subOf = i => { const sb = N[i].sub || ""; return sb.includes("/") ? sb.slice(sb.indexOf("/") + 1) : ""; };
     const sorted = ids => { const tk = i => shelfSort === "az" ? N[i].title.toLowerCase() : shelfSort === "modified" ? (N[i].mt || 0) : shelfSort === "folder" ? subOf(i).toLowerCase() + "\u0000" + String(isNaN(TV[i]) ? 0 : TV[i]).padStart(16, "0") : shelfSort === "tag" ? (TAGNEST ? tagOf(i).toLowerCase() : "") + "\u0000" + String(isNaN(TV[i]) ? 0 : TV[i]).padStart(16, "0") : (isNaN(TV[i]) ? -Infinity : TV[i]);
       const mk = i => shelfSort === "folder" ? (subOf(i) || "(top)") : shelfSort === "tag" ? (tagOf(i).includes("/") ? tagOf(i) : "#" + tagTop(i)) : shelfSort === "az" ? (N[i].title[0] || "?").toUpperCase() : shelfSort === "modified" ? (N[i].mt ? String(new Date(N[i].mt).getUTCFullYear()) : "?") : (isNaN(TV[i]) ? "?" : String(new Date(TV[i]).getUTCFullYear()));
-      ids.sort((a, b) => { const p = tk(a), q = tk(b); return p < q ? -1 : p > q ? 1 : 0; }); let last = null, tp = null;
+      ids.sort((a, b) => { const p = tk(a), q = tk(b); return p < q ? -1 : p > q ? 1 : 0; }); leanLast(ids, mk); let last = null, tp = null;
       for (const i of ids) { const m = mk(i);
         if (shelfSort === "folder" || (shelfSort === "tag" && TAGNEST)) { if (m !== last) { last = m; x += 14; tp = {label: m, ids: [], segs: []}; tapes.push(tp); } put(i, N[i].level === 1); tp.ids.push(i); continue; }   // Subfolder: label tape under each group instead of a marker
         if (m !== last) { last = m; x += 6; put(i, N[i].level === 1); calls.push({x: RX[i], y: RY[i] + Math.abs(RH[i]), t: m, i}); continue; } put(i, N[i].level === 1); } };
@@ -1636,7 +1639,7 @@ function layoutShelf(){
         const ids = []; for (let i=0;i<n;i++) if (vis[i] && ok(i) && topOf(i) === top) ids.push(i);
         if (!ids.length) continue; section(top);
         if (shelfSort !== "call") { if (top === "Root / +") { sorted(ids.filter(i => N[i].ace === "(root)")); sorted(ids.filter(i => N[i].ace !== "(root)")); } else sorted(ids); continue; }   // root notes always lead
-        if (top === "Root / +") { ids.sort((a, b) => (N[b].ace === "(root)") - (N[a].ace === "(root)") || (isNaN(TV[a]) ? -Infinity : TV[a]) - (isNaN(TV[b]) ? -Infinity : TV[b])); for (const i of ids) put(i, N[i].level === 1); continue; }   // root notes first, then the inbox by date; unlinked notes lean
+        if (top === "Root / +") { ids.sort((a, b) => (N[b].ace === "(root)") - (N[a].ace === "(root)") || (isNaN(TV[a]) ? -Infinity : TV[a]) - (isNaN(TV[b]) ? -Infinity : TV[b])); leanLast(ids, i => N[i].ace === "(root)"); for (const i of ids) put(i, N[i].level === 1); continue; }   // root notes first, then the inbox by date; unlinked notes lean at the end of each
         const key = i => { const m = G.map[i], hb = G.hub[i]; return [hb >= 0 ? hubRank.get(hb) ?? 999 : 999, m >= 0 ? mapRank.get(m) : 1e6, m === i ? -1 : 0, isNaN(TV[i]) ? 0 : TV[i]]; };
         const shelved = ids.filter(i => G.map[i] >= 0).sort((a, b) => { const p = key(a), q = key(b); for (let j = 0; j < 4; j++) if (p[j] !== q[j]) return p[j] - q[j]; return 0; });
         const loose = ids.filter(i => G.map[i] < 0).sort((a, b) => (TV[a] || 0) - (TV[b] || 0));
@@ -1664,9 +1667,10 @@ function layoutShelf(){
 let shTape = -1;   // the subfolder tape under the pointer
 dbg.__ivShelfMaps = () => { const r = []; for (let i=0;i<n;i++) if (RW[i] && VV(i) && N[i].level >= 3 && out[i].length + inn[i].length > 4) r.push([sx(RX[i] + RW[i]/2), sy(RY[i] + Math.abs(RH[i])*.6), out[i].length + inn[i].length]); return r; };
 dbg.__ivShelfLean = () => { const by = new Map(); for (let i=0;i<n;i++) if (RW[i] && VV(i)) { const b = Math.round(RY[i] + Math.abs(RH[i])); if (!by.has(b)) by.set(b, []); by.get(b).push(i); }   // leaning books, and how many reach past the next spine
-  let lean = 0, over = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+  let lean = 0, over = 0, mixed = 0, at = null; for (const r of by.values()) { r.sort((a, b) => RX[a] - RX[b]); r.forEach((i, j) => { if (RH[i] >= 0) return; lean++; const h = -RH[i], end = RX[i] + RW[i]*Math.cos(LEAN) + h*Math.sin(LEAN), nx = r[j + 1];
+    if (nx != null && RH[nx] >= 0 && RX[nx] - end < 3) mixed++;   /* an upright book right after a leaning one, in the same group */
     if (nx != null && (RH[nx] < 0 ? RX[i] + RW[i]/Math.cos(LEAN) : end) > RX[nx] + .01) over++;   /* a leaning neighbor is parallel: it only has to clear this book's own thickness */ if (!at && j > 0) at = [sx(RX[i] + RW[i]/2*Math.cos(LEAN) + h*.8*Math.sin(LEAN)), sy(RY[i] + h - h*.8*Math.cos(LEAN)), N[i].path]; }); }
-  return {lean, over, at}; };
+  return {lean, over, mixed, at}; };
 dbg.__ivTapes = () => (SHELF.tapes || []).map(t => ({label: t.label, n: t.ids.length, at: t.segs.map(g => [sx((g.x0 + g.x1)/2), sy(g.by) + 2])}));
 function tapeAt(px, py){ if (view !== "shelf" || !SHELF.tapes) return -1; const x = wx(px), y = wy(py);
   for (let j = 0; j < SHELF.tapes.length; j++) for (const g of SHELF.tapes[j].segs) if (x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.by - 1 && y <= g.by + SB.board*.8 + 3/k) return j;
@@ -1687,8 +1691,9 @@ EXP.shelf = {
     for (let i=0;i<n;i++) { if (!RW[i] || !VV(i)) continue; const x = sx(RX[i]), w = Math.max(.6, RW[i]*ws), h = Math.abs(RH[i])*k, by = sy(RY[i] + Math.abs(RH[i]));
       if (x > W + 10 || x + w < -10 || by < -10 || by - h > H + 10) continue;
       const d = N[i], HI = shelfHi.length ? shelfHiMap() : null, hc = HI && HI.get(i); ctx.globalAlpha = (lit && !lit.has(i) && dim < 1 ? (sel >= 0 ? .22 : .7) : 1)*(HI && !hc ? .3 : 1);
-      ctx.fillStyle = hc ? hc : d.level >= 3 ? lvFill(i, x, by - h, Math.max(w, h)) : hexHsl(aceHue(d), (hash(d.sub || d.ace, 3) - .5)*.2 + (hash(d.path, 5) - .5)*.12 - (d.level === 1 ? .08 : 0), d.level === 1 ? -.25 : 0);
-      if (RH[i] < 0) { ctx.save(); ctx.translate(x, by); ctx.rotate(LEAN); ctx.fillRect(0, -h, w, h); ctx.restore(); continue; }   // unlinked: leaning
+      const lean = RH[i] < 0;   // unlinked: leaning, a darker spine with a light name, drawn tilted about its foot
+      ctx.fillStyle = hc ? hc : d.level >= 3 ? lvFill(i, x, by - h, Math.max(w, h)) : hexHsl(aceHue(d), (hash(d.sub || d.ace, 3) - .5)*.2 + (hash(d.path, 5) - .5)*.12 - (lean ? .26 : d.level === 1 ? .08 : 0), d.level === 1 || lean ? -.25 : 0);
+      if (lean) { ctx.save(); ctx.translate(x, by); ctx.rotate(LEAN); ctx.translate(-x, -by); }
       ctx.fillRect(x, by - h, w, h);
       if (w >= 3) { const ga = ctx.globalAlpha;   // dust on books untouched for two years; worn spines on books you keep coming back to
         const idle = d.mt ? (Date.now() - d.mt)/YEAR : 0, used = inn[i].length;
@@ -1697,8 +1702,9 @@ EXP.shelf = {
         if (used >= 8) { ctx.globalAlpha = ga*Math.min(.45, .12 + used/120); ctx.fillStyle = "#fff"; ctx.fillRect(x + w*.15, by - h*.55, Math.max(.8, w*.12), h*.22); ctx.fillRect(x + w*.72, by - h*.3, Math.max(.8, w*.08), h*.12); }
         ctx.globalAlpha = ga; }
       if (d.level >= 3 && w > 1.5) { ctx.fillStyle = css.ink; ctx.globalAlpha *= .8; ctx.fillRect(x - 2*k, by - h*.55, Math.max(1, 1.6*k), h*.55); }   // the bookend
-      if (w >= 9 && h > 40) { ctx.save(); ctx.translate(x + w/2, by - 4); ctx.rotate(-Math.PI/2); ctx.fillStyle = d.level >= 3 ? "#1a1a1a" : css.ink; ctx.globalAlpha = .9;
-        ctx.font = `500 ${Math.min(11, w*.7)}px ${css.body}`; ctx.textBaseline = "middle"; let t = d.title; const mw = h - 10; while (t.length > 3 && ctx.measureText(t).width > mw) t = t.slice(0, -2); if (t !== d.title) t += "…"; ctx.fillText(t, 0, 0); ctx.restore(); } }
+      if (w >= 9 && h > 40) { ctx.save(); ctx.translate(x + w/2, by - 4); ctx.rotate(-Math.PI/2); ctx.fillStyle = d.level >= 3 || (lean && hc) ? "#1a1a1a" : lean ? "#f2eee6" : css.ink; ctx.globalAlpha = .9;
+        ctx.font = `500 ${Math.min(11, w*.7)}px ${css.body}`; ctx.textBaseline = "middle"; let t = d.title; const mw = h - 10; while (t.length > 3 && ctx.measureText(t).width > mw) t = t.slice(0, -2); if (t !== d.title) t += "…"; ctx.fillText(t, 0, 0); ctx.restore(); }
+      if (lean) ctx.restore(); }
     ctx.globalAlpha = 1;
     const hl = sel >= 0 ? sel : hover;   // the nodes the link lines end in, sitting on top of the spines
     if (lit && hl >= 0) for (const j of lit) { if (!RW[j] || !VV(j)) continue; const x = sx(EX[j]), y = sy(EY[j]); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
@@ -1718,7 +1724,7 @@ EXP.shelf = {
   about: [
     "Call numbers (hub.map). Every note belongs to the Level 5 hub it reaches in the fewest links, and to the map (Level 3 or higher) it reaches in the fewest links. 2.18 is the second hub's 18th map. Hubs and maps are numbered by score.",
     "Runs. A run is the notes one map gathers, in the order they were created. The map's own tall spine starts its run, with a thin bookend before it. When the map lives in another folder, a dashed ghost spine (→ its name) starts the run instead.",
-    "Spines. Height is the Idea Emergence level: hubs and maps stand tallest and wear their level colors; linked notes are shorter. Width is word count. Unlinked notes lean at the end of each section.",
+    "Spines. Height is the Idea Emergence level: hubs and maps stand tallest and wear their level colors; linked notes are shorter. Width is word count. Unlinked notes lean, with darker spines: at the end of each section in Call no., and at the end of each letter, year, subfolder, or tag in the other orders.",
     "Sections. Each top folder has its own section: Root and + on the top shelf, then Atlas and the rest on the left; Calendar, Efforts and x on the right.",
     "Shelve by (under Layout): Call no., A–Z, Created, Modified or Subfolder. The others ignore maps and mark each new letter or year. Subfolder runs a label tape along the shelf edge under each group; hover the tape to outline the group.",
     "Light up areas and projects: open Efforts and pick any. Each one and every note linked to it glows in its own color; the rest of the shelf dims.",
