@@ -36,3 +36,5 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 `node test/status-tags.mjs` checks, without Obsidian, how Status tags fold a last level like 🟥 into the tag above it.
 
 `node test/main-folders.mjs` checks, without Obsidian, which folder group a note belongs to (Settings → Main folders) and how Filter → Folders' ticks carry over when a main folder is listed or unlisted. `test/scenarios/main-folders.js` checks the same in Obsidian, along with live moves and saved views, on `python3 test/make-para-vault.py /tmp/vaults/para 900`; `PART=1`, `2` or `3` runs a third of it.
+
+`test/scenarios/display-switches.js` flips Display's switches on each map and compares the picture: a switch the menu shows must change something, one it hides must not, and Starfield link colors must not move the map. `VIEWS=v:emergence,gotreemap` picks the maps (two or three a run keeps it near a minute), `ROWS='Edit mode|HUD opacity'` the switches. Maps that never hold still (Starfield, Star Chart, the Starship) are printed but not judged.
