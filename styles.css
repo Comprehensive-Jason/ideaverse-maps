@@ -2468,4 +2468,6 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 @container ivm (max-width:560px){
 .ivm.ivm header.tb2 #mapopts .mini{white-space:normal}
 .ivm.ivm header.tb2 #mapopts .sfmenu .chxbox{width:auto;max-width:100%}
+.ivm .ckany .ckkey{white-space:normal}
+.ivm .ckany .ckkey kbd{flex:none}
 }
