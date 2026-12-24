@@ -112,7 +112,8 @@ const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "s
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
 // Display → Assign emojis (0.7.57): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
 // and only a note with none falls back to the base column (Settings → Colors and labels)
-let EMOF = host.saved ? host.saved.get().emojis : {};
+const emos = o => Object.assign(Object.create(null), o);   // folder → emoji, any folder name (no prototype)
+let EMOF = emos(host.saved ? host.saved.get().emojis : {});
 let EMOI = null;   // note index → its emoji
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
    as the editors color them; Display → Collection links. They're drawn only, never counted: scores, levels and layouts don't change */
@@ -7662,7 +7663,7 @@ const saveEmo = o => { EMOF = o; put({ emojis: EMOF }); emoBuild(); draw(); };  
 function pullSaved(){ const s = host.saved.get(), emo = JSON.stringify(s.emojis) !== JSON.stringify(EMOF);
   const into = (was, now) => now.map(x => { const o = was.find(y => y.name === x.name); if (!o) return x; for (const k_ of Object.keys(o)) delete o[k_]; return Object.assign(o, x); });
   views = into(views, s.views); vgroups = into(vgroups, s.groups); tours = into(tours, s.tours);
-  if (emo) { EMOF = s.emojis; emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
+  if (emo) { EMOF = emos(s.emojis); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
   const a = doc.activeElement; if (VDRAG || a && a.tagName === "INPUT" && $("#vlist").contains(a)) vLate = true; else renderViewList(); renderTourList(); syncFolderBtn(); }
 const hasFolder = () => !host.savedFolder || !!host.savedFolder();
 async function ensureFolder(){ if (hasFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
@@ -8798,7 +8799,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     ft.createDiv({ cls: "emowhere", text: "Turn on Show emojis in a map's gear to see them there (most maps with dots have it)." });
     const open = new Set(); let pick = null;   // folders showing their subfolders; the folder whose picker is open
     const first = v => { const g = [...new Intl.Segmenter().segment(v.trim())]; return g.length ? g[0].segment : ""; };
-    const setEmo = (f, e_) => { const o = { ...EMOF }; if (e_) o[f] = e_; else delete o[f]; saveEmo(o); };
+    const setEmo = (f, e_) => { const o = emos(EMOF); if (e_) o[f] = e_; else delete o[f]; saveEmo(o); };
     const render = () => { list.empty();
       const row = (f, depth) => { const t = FT.get(f); if (!t) return; const own = EMOF[f], kids = t.kids.length > 0;
         const r = list.createDiv({ cls: "frow emorow" + (pick === f ? " picking" : "") }); r.setCssProps({ "--d": String(depth) });
@@ -8827,7 +8828,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       if (r.err) { st.setText(`Couldn't read emojis: ${r.err}`); return; }
       const cnt = new Map(); for (const [p_, e_] of Object.entries(r.map)) { if (!e_) continue; let q = p_; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); const m = cnt.get(q) || new Map(); m.set(e_, (m.get(e_) || 0) + 1); cnt.set(q, m); } }
       const most = m => { let b_ = null, bn = 0, t = 0; for (const [k_, v] of m) { t += v; if (v > bn) { b_ = k_; bn = v; } } return bn * 2 >= t ? b_ : null; };
-      let added = 0; const o = { ...EMOF }, walk = (f, inh) => { const m = cnt.get(f), mine = m ? most(m) : null; if (mine && mine !== inh && !o[f]) { o[f] = mine; added++; } const t = FT.get(f); for (const k_ of (t ? t.kids : [])) walk(k_, o[f] || inh); };
+      let added = 0; const o = emos(EMOF), walk = (f, inh) => { const m = cnt.get(f), mine = m ? most(m) : null; if (mine && mine !== inh && !o[f]) { o[f] = mine; added++; } const t = FT.get(f); for (const k_ of (t ? t.kids : [])) walk(k_, o[f] || inh); };
       for (const f of FOLD) walk(f, null);
       if (added) saveEmo(o);
       const bn = String(r.path || "").split("/").pop().replace(/\.base$/, "");
@@ -9236,7 +9237,7 @@ return {
   _posters(){ return { pimg: [...PIMG].filter(([, e]) => e.ok).length, cur: PSC().cur, across: PSC().opts && PSC().opts.across.map(a => a.id + ":" + a.kind), lanes: PSC().opts && PSC().opts.lanes.map(a => a.id), img: PSC().img, ticks: PSC().ticks.length, fm: (() => { for (let i=0;i<n;i++) if (vis[i]) return [N[i].path, JSON.stringify(fmOf(i))]; })() }; },
   _scr(p){ const i = PIDX.get(p); return i == null ? null : [sx(X[i]), sy(Y[i]), vis[i], GPH.loc ? GPH.loc[i] : -9, GPH.deg && GPH.loc && GPH.loc[i] >= 0 ? GPH.deg[GPH.loc[i]] : -9]; },
   _cam(){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i=0;i<n;i++) if (vis[i]) { x0 = Math.min(x0, sx(X[i])); x1 = Math.max(x1, sx(X[i])); y0 = Math.min(y0, sy(Y[i])); y1 = Math.max(y1, sy(Y[i])); } return { view, k, tx, ty, W, H, box: [x0, y0, x1, y1].map(Math.round), side: sideW() }; },
-  _setEmo(o){ EMOF = o; emoBuild(); },
+  _setEmo(o){ EMOF = emos(o); emoBuild(); },
   _lcy(){ return LCYH.map(h => [h[0], h[1], h[2], h[3], h[4].k, h[4].v]); },
   _ck(){ const sf = CKSF.P, c = CK.c, T = c >= 0 && sf ? [sf[3 * c], sf[3 * c + 1], sf[3 * c + 2]] : null; const fw_ = ckFwd(), Tq = c >= 0 && sf ? [sf[3 * c], sf[3 * c + 1], sf[3 * c + 2]] : null, dd = Tq ? [Tq[0] - CK.P[0], Tq[1] - CK.P[1], Tq[2] - CK.P[2]] : null, ldd = dd ? Math.hypot(...dd) : 1; return { yaw: CK.yaw, pitch: CK.pitch, off: dd ? Math.round(Math.acos(Math.max(-1, Math.min(1, (fw_[0] * dd[0] + fw_[1] * dd[1] + fw_[2] * dd[2]) / ldd))) * 180 / Math.PI) : null, c, dots: CK.scDots, lock: (CK.items[CK.lock] || {}).i, star: CK.starHov, settle: CK.settle ? { P1: CK.settle.P1, T: CK.settle.T } : null, P: CK.P, dist: T ? Math.hypot(T[0] - CK.P[0], T[1] - CK.P[1], T[2] - CK.P[2]) : null }; },
   _at(path){ const i = PIDX.get(path); return i == null ? null : [sx(X[i]), sy(Y[i])]; },

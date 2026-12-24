@@ -121,7 +121,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     finally { this.merging--; }
     if (read !== this.readGen) return;   // a newer change came in while this one was read: that read merges
     if (!saved) { window.clearTimeout(this.saveTimer); if (this.settingTab) this.settingTab.keep.cancel(); return; }   // still unreadable: what changed here stays pending and goes out with the next change, never over a file not yet read
-    const before = JSON.stringify(this.data);
+    const before = JSON.stringify(this.data), rest = () => JSON.stringify([this.data.settings, Object.entries(this.data.state).filter(([k]) => !SAVED_KEYS.includes(k)).sort(([a], [b]) => a < b ? -1 : 1)]), restWas = rest();
     const state = Object.assign({}, saved.state || {}), views = this.saved.copy();
     for (const k of this.unsaved || []) if (!SAVED_KEYS.includes(k)) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
     for (const k of this.unsavedSettings || []) if (saved.settings) saved.settings[k] = this.data.settings[k];   // so does a setting you just changed, or are still typing or dragging
@@ -131,7 +131,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
       else this.data.settings = saved.settings; }
     this.data.state = state; this.saved.synced(views);   // the two copies of the saved views merge
     if ((this.unsaved && this.unsaved.size) || this.unsavedSettings) this.queueSave();
-    if (JSON.stringify(this.data) === before) return;
+    if (JSON.stringify(this.data) === before || rest() === restWas) return;   // only saved views changed: the open maps have them already, and a reload would take a name you're typing with it
     setCover(state["iv-cover"] === true);
     if (newSettings) {
       this.graph = null; this.dirty = false; this.changed = new Set(); this.scanGen = (this.scanGen || 0) + 1;   // a scan already running starts over

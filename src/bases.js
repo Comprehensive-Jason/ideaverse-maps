@@ -36,8 +36,9 @@ const makeView = BasesView => class MapBasesView extends BasesView {
     };
   }
   async mount() {
+    const store = this.baseStore(); store.get("iv-vgroups"); if (Array.isArray(this.own["iv-vgroups"])) this.plugin.saved.adopt(this.own["iv-vgroups"]);   // an older version kept a base's groups in the base
     this.map = await mountInto(this, this.hostEl, {
-      store: this.baseStore(),
+      store,
       isActive: () => this.hostEl.isConnected && this.hostEl.contains(document.activeElement || null),
       openNote: (p, t, b) => { let own = null; this.app.workspace.iterateAllLeaves(l => { if (!own && l.view && l.view.containerEl && l.view.containerEl.contains(this.hostEl)) own = l; });   // the tab the base is in (a .base file, or a note that embeds one)
         this.noteLeaf = openBeside(this.app, own, this.noteLeaf, p, t, b, this.plugin.settings.newTabWhere); },

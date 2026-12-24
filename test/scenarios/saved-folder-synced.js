@@ -1,4 +1,5 @@
-// The saved views folder, or the file in it, changes under an open map: views another device wrote there stay, and this map's are added.
+// The saved views folder, or the file in it, changes under an open map. A folder that already has a views file opens that one, and this map's stay in the old folder's file;
+// what another device writes to the open file is merged with what's saved here.
 // Makes its own folders, so any vault will do. PART=1, 2, 3 or 4 runs that part (3 and 4 need T=110 or so)
 module.exports = async ({ page, sleep }) => {
   await page.evaluate(() => app.setting.close()); await sleep(500);   // a leftover settings window would take the folder picker
@@ -11,20 +12,22 @@ module.exports = async ({ page, sleep }) => {
     const synced = dir => { p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.viewsFolder = dir; return d; }; return p.onExternalSettingsChange(); };
     const vread = V.read; let writes = []; V.process = function (f, fn, ...a) { return proc.call(this, f, t => { const n = fn(t); if (n !== t) writes.push([f.parent.path, JSON.parse(n).views.map(v => v.name)]); return n; }, ...a); };
     const start = async (k, there = text(['Theirs'])) => { for (const l of app.workspace.getLeavesOfType('ideaverse-maps')) l.detach(); p.data.state['iv-views'] = []; await put('Old' + k, text(['Ours'])); await put('New' + k, there); p.settings.viewsFolder = 'Old' + k; await p.saveSettings('viewsFolder'); await p.openMap(); await wait(2500); writes = []; };
-    const check = async (what, k, want = 'Just saved,Ours,Theirs') => { const got = await read('New' + k), old = await read('Old' + k), bad = writes.filter(([d, v]) => d === 'New' + k && !v.includes('Theirs')); out.push([what, got === want && old === 'Ours' && !bad.length, [got, old, bad]]); };
+    const check = async (what, k, want = 'Just saved,Theirs', wantOld = 'Ours') => { const got = await read('New' + k), old = await read('Old' + k), bad = writes.filter(([d, v]) => d === 'New' + k && !v.includes('Theirs')); out.push([what, got === want && old === wantOld && !bad.length, [got, old, bad]]); };
     try {
      if (!part || part === 1) {
-      await start(1); save('Just saved'); void synced('New1'); await wait(3000); await check('a save waiting when Sync moves the folder', 1);
+      await start(1); save('Just saved'); void synced('New1'); await wait(3000); await check('a save waiting when Sync moves the folder', 1, 'Theirs', 'Just saved,Ours');
       // a map in a base is still reloading, so this one still shows the old folder's views when you save
       await start(2); const slow = { map: {}, reload: () => wait(1500), showStale() {} }; (p.basesViews ||= new Set()).add ? p.basesViews.add(slow) : p.basesViews.push(slow); void synced('New2'); await wait(300); save('Just saved'); await wait(4000);
       if (p.basesViews.delete) p.basesViews.delete(slow); else p.basesViews.splice(p.basesViews.indexOf(slow), 1); await check('a save after it, before the map reloads', 2);
       // the folder typed in Settings: the open map isn't reloaded
       await start(3); p.settings.viewsFolder = 'New3'; await p.saveSettings('viewsFolder'); save('Just saved'); await wait(1200); await check('the folder changed in Settings', 3);
+      const shown = () => [...document.querySelectorAll('.ivm #vlist .vgo b')].map(b => b.textContent).sort().join(), there = shown(), told = [...document.querySelectorAll('.notice')].map(x => x.textContent).join(' | '); p.settings.viewsFolder = 'Old3'; await p.saveSettings('viewsFolder'); await p.saved.sync(); await wait(300);
+      out.push(['the list shows the new folder\'s views, a notice says where yours are, and going back shows them', there === 'Just saved,Theirs' && /New3\. [^|]*Old3/.test(told) && shown() === 'Ours', [there, told, shown()]]);
       // the file there is still coming in: left alone, then merged once it's whole
       await start(4, '{"views": [{"na'); p.settings.viewsFolder = 'New4'; await p.saveSettings('viewsFolder'); save('Just saved'); await wait(1200); const half = await raw('New4');
       out.push(['a half-synced file there is left alone', half === '{"views": [{"na', half]);
       save('And another'); await wait(1200); const still = await raw('New4'); out.push(['and by the next save too', still === half, still]);
-      await V.adapter.write(`New4/${name}`, text(['Theirs'])); await wait(2500); await check('once it is whole, everything is merged', 4, 'And another,Just saved,Ours,Theirs');
+      await V.adapter.write(`New4/${name}`, text(['Theirs'])); await wait(2500); await check('once it is whole, everything is merged', 4, 'And another,Just saved,Theirs');
      }
      if (!part || part === 2) {
       // a file already read comes in again in two parts, with a save in between
@@ -33,22 +36,22 @@ module.exports = async ({ page, sleep }) => {
       // the old folder's file changed, and it's still being read when the folder changes
       await start(6); V.read = async function (f) { const t = await vread.call(this, f); if (f.path.startsWith('Old6')) await wait(1000); return t; };
       await V.adapter.write(`Old6/${name}`, text(['Ours', 'More'])); await wait(400); p.settings.viewsFolder = 'New6'; await p.saveSettings('viewsFolder'); await wait(1200); V.read = vread; save('Just saved'); await wait(1200);
-      const six = await read('New6'); out.push(["a late read of the old folder's file", six === 'Just saved,Ours,Theirs', six]);
+      const six = await read('New6'); out.push(["a late read of the old folder's file", six === 'Just saved,Theirs' && await read('Old6') === 'More,Ours', [six, await read('Old6')]]);
       // another device's file shows up while the first save here waits
-      await start(8, null); p.settings.viewsFolder = 'New8'; await p.saveSettings('viewsFolder'); save('One'); await wait(150); await V.adapter.write(`New8/${name}`, text(['Theirs'])); await wait(2500); await check('a file that shows up while the first save waits', 8, 'One,Ours,Theirs');
+      await start(8, null); p.settings.viewsFolder = 'New8'; await p.saveSettings('viewsFolder'); save('One'); await wait(150); await V.adapter.write(`New8/${name}`, text(['Theirs'])); await wait(2500); await check('a file that shows up while the first save waits', 8, 'One,Theirs');
       // half of a synced file is on disk and still being read when a waiting save comes due; what was deleted there stays deleted
-      await start(9); p.settings.viewsFolder = 'New9'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); const { ids } = JSON.parse(await raw('New9')); V.read = async function (f) { const t = await vread.call(this, f); await wait(900); return t; };
+      await start(9); p.settings.viewsFolder = 'New9'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); const { id } = JSON.parse(await raw('New9')); V.read = async function (f) { const t = await vread.call(this, f); await wait(900); return t; };
       await V.adapter.write(`New9/${name}`, '{"views": [{"na'); save('Just saved'); await wait(700); const nine = await raw('New9'); out.push(['a save due while half a file is being read', nine === '{"views": [{"na', nine]);
-      await V.adapter.write(`New9/${name}`, JSON.stringify({ ...JSON.parse(text(['One', 'Theirs'])), ids, changed: {}, deleted: { views: { Ours: Date.now() } } })); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
-      // folder emojis: the ones only this map has are added to the file's
-      p.data.state['iv-emofold'] = { Parts: '🔧' }; await start(10, JSON.stringify({ groups: [], tours: [], views: [], emojis: { Zettelkasten: '🗃️' } })); p.settings.viewsFolder = 'New10'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200);
-      const ten = JSON.parse(await raw('New10')).emojis; out.push(['folder emojis are merged too', ten.Parts === '🔧' && ten.Zettelkasten === '🗃️', ten]);
+      await V.adapter.write(`New9/${name}`, JSON.stringify({ ...JSON.parse(text(['One', 'Theirs'])), id, changed: {}, deleted: { views: { Ours: Date.now() } } })); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
+      // folder emojis stay with their views
+      await start(10, JSON.stringify({ groups: [], tours: [], views: [], emojis: { Zettelkasten: '🗃️' } })); await V.adapter.write(`Old10/${name}`, JSON.stringify({ ...JSON.parse(await raw('Old10')), emojis: { Parts: '🔧' } })); await wait(1200); p.settings.viewsFolder = 'New10'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200);
+      const ten = [await raw('New10'), await raw('Old10')].map(t => JSON.stringify(JSON.parse(t).emojis)); out.push(['folder emojis stay with their views', ten.join() === '{"Zettelkasten":"🗃️"},{"Parts":"🔧"}', ten]);
       // no file there yet
       await start(5, null); p.settings.viewsFolder = 'New5'; await p.saveSettings('viewsFolder'); save('Just saved'); await wait(1200); const e = await read('New5'); out.push(['a folder with no views file gets one', e === 'Just saved,Ours', e]);
      }
      if (!part || part === 3) {
       const leaf = () => app.workspace.getLeavesOfType('ideaverse-maps')[0], q = s => document.querySelector('.ivm ' + s), json = async k => JSON.parse(await raw('New' + k)), to = async k => { p.settings.viewsFolder = 'New' + k; await p.saveSettings('viewsFolder'); };
-      const reread = () => { p.saved.was = JSON.parse(JSON.stringify(p.saved.copy())); }, all = async (k, o) => { let old = {}; try { old = await json(k); } catch { /* half a file */ } return V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, ids: old.ids, changed: old.changed, deleted: old.deleted, ...o })); }, one = n => ({ name: n, view: 'emergence', mode: 'time' });
+      const reread = () => { p.saved.was = JSON.parse(JSON.stringify(p.saved.copy())); }, all = async (k, o) => { let old = {}; try { old = await json(k); } catch { /* half a file */ } return V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, id: old.id, changed: old.changed, deleted: old.deleted, ...o })); }, one = n => ({ name: n, view: 'emergence', mode: 'time' });
       const emoji = async () => { q('.emolink').click(); await wait(50); q('.emob').click(); await wait(50); q('.emog').click(); };
       // the map closes right after a save, and another device's change came in just before it
       await start(11); await to(11); save('One'); await wait(1200); save('Just saved'); await all(11, { views: ['Ours', 'One', 'Theirs', 'Theirs too'].map(one) }); leaf().detach(); await wait(1500);
@@ -92,6 +95,9 @@ module.exports = async ({ page, sleep }) => {
       for (const [k, how] of [[23, 'Enter'], [24, 'blur']]) { await open(k, { groups: [{ name: 'G', open: true }], views: [one('A', 'G'), one('B')] }); q('#vlist summary .t').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); const inp = q('#vlist .vgren'); inp.focus(); inp.value = 'Renamed';
         await elsewhere(k, (o, t) => { o.groups[0].open = false; o.changed.groups.G = t; o.views[1].mode = 'ace'; o.changed.views.B = t; }); const kept = inp.isConnected && inp.value; if (how === 'Enter') inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); else { inp.dispatchEvent(new FocusEvent('blur')); }
         await wait(1200); o = await json(k); const got = JSON.stringify(o.groups) + ' ' + list(o); out.push([`a group renamed while its file comes in (${how})`, kept === 'Renamed' && got === '[{"name":"Renamed","open":false}] Renamed/A,B:ace', [kept, got]]); }
+      // …and while the plugin's data comes in with another device's saved views, and nothing else new
+      await open(27, { groups: [{ name: 'G', open: true }], views: [one('A', 'G')] }); await wait(1200); q('#vlist summary .t').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); const i27 = q('#vlist .vgren'); i27.focus(); i27.value = 'Renamed';
+      p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.state['iv-views'].push(one('B')); d.state['iv-savedat'].changed.views.B = Date.now(); return d; }; await p.onExternalSettingsChange(); await wait(600); const alive = i27.isConnected && i27.value; i27.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(1200); o = await json(27); out.push(['a group renamed while plugin data comes in', alive === 'Renamed' && list(o) === 'Renamed/A,B', [alive, list(o)]]);
       // a group with no open or shut in the file isn't a change made here
       await open(25, { groups: [{ name: 'G' }], views: [one('A', 'G')] }); o = await json(25); out.push(['showing the list changes nothing', JSON.stringify(o.groups) === '[{"name":"G"}]', o.groups]);
       // emojis copied from a base, while the map that asked closes and another map sets one

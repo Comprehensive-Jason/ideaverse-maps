@@ -3,6 +3,7 @@ import { DEFAULTS, colorPreview, dateKeys, folderColorMap, isTag, quickNodes, st
 import { BaseQ } from "./baseq.js";
 import { LEAN_MAX, SENSE_DEFAULTS, leanName, readSense, suggestLean } from "./sense.js";
 import { FieldSuggest, VaultNames, notIn } from "./suggest.js";
+import { savedFolderSet } from "./savedfile.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
 const one = v => { const s = String(v || "").trim(), f = s ? normalizePath(s) : ""; return f === "/" ? "" : f; };   // one folder, its name kept whole (commas too)
@@ -127,7 +128,7 @@ export class MapsSettingTab extends PluginSettingTab {
         // filled in with the note it heads for now, so it's clear what goes here
         field("Way home note", "The note Display → Show the way home heads for, unless you pick another on the map. A note name (or its path). Left empty, it's your first home note.", { hint: "Home", value: () => S().wayHome || (S().homeNotes || []).find(h => !isTag(h)) || "Home", set: set("wayHome", v => v.trim(), quiet), choices: () => has.notes(),
           check: () => { const w = (S().wayHome || "").replace(/\.md$/i, ""); return missing(w && notIn([w], [...has.noteNames(), ...has.files("md").map(f => f.replace(/\.md$/i, ""))]).length ? [S().wayHome] : []); } }),
-        field("Saved views folder", "The folder that keeps your saved views and tours (one JSON file, updated as you save). Left empty, the map asks before your first save. Use / for the vault root.", { hint: "Folder/path", value: () => S().viewsFolder || "", set: set("viewsFolder", v => v.trim() === "/" ? "/" : one(v), quiet), choices: () => ["/", ...has.folders()],
+        field("Saved views folder", "The folder that keeps your saved views and tours (one JSON file, updated as you save). Left empty, the map asks before your first save. Use / for the vault root. Your views come along to a new folder; one that already has a views file opens that one instead, and yours stay in the old folder.", { hint: "Folder/path", value: () => S().viewsFolder || "", set: set("viewsFolder", v => v.trim() === "/" ? "/" : one(v), () => savedFolderSet(p)), choices: () => ["/", ...has.folders()],
           check: () => S().viewsFolder && S().viewsFolder !== "/" && notIn([S().viewsFolder], has.folders()).length ? `Not found in this vault: ${S().viewsFolder}. Your next save makes it.` : "" }) ]) ];
   }
 

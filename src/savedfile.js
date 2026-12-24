@@ -1,4 +1,4 @@
-import { TFile, normalizePath } from "obsidian";
+import { Notice, TFile, normalizePath } from "obsidian";
 import { SavedViews } from "./savedviews.js";
 
 /* The views file in the vault: saved views, tours and folder emojis, one JSON file in a folder the user picks before the first save. */
@@ -15,6 +15,7 @@ export function savedFolder(plugin) { const st = plugin.settings;
   if (!st.viewsFolder) { const f = plugin.app.vault.getFiles().filter(x => x.name === SAVED_NAME).sort((a, b) => b.stat.mtime - a.stat.mtime)[0]; if (f) { st.viewsFolder = folderOf(f); void plugin.saveSettings(); } }
   return st.viewsFolder || null; }
 
+const called = folder => folder === "/" ? "the vault root" : folder;
 /** The plugin's saved views, merged with the views file whenever that changes (from Sync, another app, or by hand) while a map is open. */
 export function openSavedViews(plugin) {
   const vault = plugin.app.vault, saved = new SavedViews({
@@ -27,8 +28,12 @@ export function openSavedViews(plugin) {
       if (f instanceof TFile) { let ok = false; await vault.process(f, now => { ok = now === was; return ok ? text : now; }); return ok; }
       if (was !== null || await vault.adapter.exists(path)) return false;
       if (folder !== "/" && !vault.getAbstractFileByPath(normalizePath(folder))) await vault.createFolder(normalizePath(folder));
-      await vault.create(path, text); return true; } });
+      await vault.create(path, text); return true; },
+    opened: (folder, old) => { new Notice(`Opened the saved views in ${called(folder)}. The ones you had are still in the views file in ${called(old)}.`, 8000); } });
   const changed = f => { if (!saved.maps.size || !(f instanceof TFile) || f.name !== SAVED_NAME) return;
     if (!plugin.settings.viewsFolder) { plugin.settings.viewsFolder = folderOf(f); void plugin.saveSettings(); } if (f.path === savedPath(plugin)) void saved.sync(); };
   plugin.registerEvent(vault.on("modify", changed)); plugin.registerEvent(vault.on("create", changed));
   plugin.register(() => saved.flush()); return saved; }
+
+/** The folder was changed in Settings: open maps show the views file there. With none there yet, your next save makes it. */
+export function savedFolderSet(plugin) { const path = savedPath(plugin); if (path && plugin.saved.maps.size && plugin.app.vault.getAbstractFileByPath(path) instanceof TFile) void plugin.saved.sync(); }
