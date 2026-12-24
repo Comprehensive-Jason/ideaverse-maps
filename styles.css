@@ -1730,7 +1730,7 @@ body.ivm-linkcolors [data-ivk="prop"],body.ivm-linkcolors [data-ivk="prop"] *{co
 /* Recents (0.8.237): a tab on the map's right edge, above the Links tab, and the small panel it opens */
 .ivm .dtab.rectab{top:30%;right:var(--hr,0px)}
 .ivm .dtab.rectab[hidden]{display:none}
-.ivm .ivm-recents{position:absolute;top:50px;padding:14px 6px 22px 0;right:max(var(--hr,0px) + 14px, 52px);z-index:6;width:max-content;max-width:340px;max-height:calc(100% - 120px);display:flex;flex-direction:column;overflow:visible;filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}
+.ivm .ivm-recents{position:absolute;top:50px;padding:14px 6px 22px 0;right:calc(var(--hr,0px) + 14px);z-index:6;width:max-content;max-width:340px;max-height:calc(100% - 120px);display:flex;flex-direction:column;overflow:visible;filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}
 /* the curved background: an SVG shape behind the rows (0.8.240) */
 .ivm .ivm-recents > svg.rcbg{position:absolute;inset:0;pointer-events:none}
 .ivm .ivm-recents > svg.rcbg path{fill:color-mix(in srgb,var(--bg) var(--rcop,90%),transparent);stroke:var(--line);stroke-width:1}
@@ -2503,3 +2503,16 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm.ivm #animdock,.ivm.ivm .legend,.ivm.ivm .keycard,.ivm.ivm .mspop.seethru{border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18)}
 /* an open menu set aside for a moment while the toolbar measures its room */
 .ivm .mspop.ivm-unmeasured{display:none !important}
+/* Recents and Links on the maps: the same card as the Legend and the Animations dock (frame, title, ×, section labels), 14px off the right edge as those are off the left, and
+   never past the zoom buttons (--lkb). Both open, they stack, and Recents takes half the room at most. The Starship keeps the curved HUD (fork) */
+.ivm.ivm .ivm-recents.hudcard{--lkb:calc(var(--rfb) + var(--zmh,154px) + 8px);top:50px;max-height:calc(100% - 50px - var(--lkb));box-sizing:border-box;padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18);filter:none}
+.ivm.ivm .ivm-recents.hudcard.paired:not(.ivm-lkhud){max-height:calc((100% - 58px - var(--lkb))/2)}
+.ivm.ivm .ivm-recents.hudcard.ivm-lkhud{top:var(--lct,var(--lkt,260px));max-height:calc(100% - var(--lct,var(--lkt,260px)) - var(--lkb))}
+.ivm.ivm .ivm-recents.hudcard .rch.rch{transform:none;flex:none;margin:-2px 0 2px;padding:0}
+.ivm.ivm .ivm-recents.hudcard .rct{font:var(--ttl-f);letter-spacing:var(--ttl-ls);text-transform:uppercase;color:var(--ttl-c)}
+.ivm.ivm .ivm-recents.hudcard .rcl.rcl{flex:0 1 auto;min-height:0;margin:0 -7px;padding:4px 0}
+.ivm.ivm .ivm-recents.hudcard .rcr{transform:none;padding:0 7px;border-radius:6px}
+.ivm.ivm .ivm-recents.hudcard .rcr:hover{scale:none}
+.ivm.ivm .ivm-recents.hudcard .lkg{transform:none}
+.ivm.ivm .ivm-recents.hudcard .lkg:not(.lkhere){padding:6px 7px 2px;font:var(--lbl-f);letter-spacing:var(--lbl-ls)}
+.ivm.ivm .ivm-recents.hudcard .lkg.lkhere{margin:5px 7px 3px}

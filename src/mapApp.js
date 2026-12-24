@@ -5623,7 +5623,7 @@ function hudData(i){ if (HUDC.i === i && HUDC.rj === RADJ && HUDC.vv === VISV) r
 /* Links lives in the Recents panel now (0.8.284): one background, one curve, two sections; each tucks to its own
    edge tab. The map only draws the dashed line from a hovered row to its note, and keeps HUDBOX (the panel, in map pixels) for maps that leave it room */
 /* a search in the Links HUD (0.9.51): a faint magnifier after the count opens a field that narrows the rows as you type */
-let LKI = -1, LKQ = "", LKQOPEN = false, RECLKQF = false;   /* RECLKQF: the field had the focus when the HUD redrew, so it keeps it */
+let LKPK = "", LKI = -1, LKQ = "", LKQOPEN = false, RECLKQF = false;   /* RECLKQF: the field had the focus when the HUD redrew, so it keeps it */
 let LKHV = null, HUDTC = pref("iv-hudtc", true) !== false, HUDGRP = true,   /* always grouped now; the switch is gone (0.8.316) */ LKFOLD = (() => { const o = pref("iv-lkfold", null); return o && typeof o === "object" ? o : {}; })();   /* HUDGRP: property links grouped under their property (0.8.297); LKFOLD: which groups are folded */
 /* which property each of note i's property-only links sits in (0.8.297): written links (text, up, related, either way) stay ungrouped; the rest go under "→ KEY" (this note's
    property) or "← KEY" (the other note's property pointing here). Cached per note */
@@ -5713,12 +5713,14 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
   const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" });
+  /* on the maps the two are cards like the Legend and the Animations dock, against the right edge and above the zoom buttons; the Starship keeps the curve (fork) */
+  const card = view !== "cockpit", zmh = root.querySelector(".zoom").offsetHeight; for (const P of [RECEL, LKEL]) { P.classList.toggle("hudcard", card); P.setCssProps({ "--zmh": zmh + "px" }); }
   if (on && !recIsOpen()) { const t_ = "Recents"; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
   RECEL.classList.toggle("sized", RECW > 0 || both); LKEL.classList.add("sized");   /* the same width when both show, so they share one left edge on the arc */
-  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
+  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + card + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight + ":" + zmh; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
   const lk0 = LKEL.querySelector(".lkl"), lkNow = D_ ? D_.i : -1, lkTop = lk0 && LKI === lkNow ? lk0.scrollTop : 0; LKI = lkNow;   /* the same note's links redrawn (search opened, a group folded): the list stays scrolled where it was */
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
   let hd = null, box = null; const LH = 17.5;
@@ -5727,7 +5729,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   /* tucks away as the editors do (0.8.242): a click on its header (not on the switch) or on ›, and it waits as a tab on the edge */
   hd.addEventListener("click", e => { if (e.target instanceof Element && e.target.closest("label, input, button")) return; e.stopPropagation(); recSetOpen(false); RECKEY = ""; recSync(); });
   /* the Emojis switch lives in Display now (0.8.270) */
-  const x = hd.createEl("button", { cls: "rcx", text: "›", attr: { type: "button", "aria-description": "Tuck Recents away" } }); x.onclick = e => { e.stopPropagation(); recSetOpen(false); RECKEY = ""; recSync(); };
+  const x = hd.createEl("button", { cls: card ? "ivm-x" : "rcx", text: card ? "×" : "›", attr: { type: "button", "aria-description": "Tuck Recents away" } }); x.onclick = e => { e.stopPropagation(); recSetOpen(false); RECKEY = ""; recSync(); };
   box = RECEL.createDiv({ cls: "rcl rcrec" + (RECLEFT ? " rcleft" : "") });
   { let sr = 0; box.addEventListener("scroll", () => { if (!sr) sr = win.requestAnimationFrame(() => { sr = 0; if (RECLAY) RECLAY(); }); }, { passive: true }); }   /* scrolled rows re-take the curve */
   /* laid out as Links is (0.8.239): 11px names on 14.5px rows, right-aligned, the age where Links shows its score, the emoji (or dot) at the end,
@@ -5762,7 +5764,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
         lkApply(); });
       if (RECLKQF) win.setTimeout(() => { if (q_.isConnected) { q_.focus({ preventScroll: true }); const L_ = q_.value.length; q_.setSelectionRange(L_, L_); } }, 0); }
     lhd.addEventListener("click", e => { if (e.target instanceof Element && e.target.closest("label, input, button")) return; e.stopPropagation(); hudCol(true); RECKEY = ""; recSync(); });
-    const x2 = lhd.createEl("button", { cls: "rcx", text: "›", attr: { type: "button", "aria-description": "Tuck Links away" } }); x2.onclick = e => { e.stopPropagation(); hudCol(true); RECKEY = ""; recSync(); };
+    const x2 = lhd.createEl("button", { cls: card ? "ivm-x" : "rcx", text: card ? "×" : "›", attr: { type: "button", "aria-description": "Tuck Links away" } }); x2.onclick = e => { e.stopPropagation(); hudCol(true); RECKEY = ""; recSync(); };
     lbox = LKEL.createDiv({ cls: "rcl lkl rcleft" });
     { let sr = 0; lbox.addEventListener("scroll", () => { if (!sr) sr = win.requestAnimationFrame(() => { sr = 0; if (RECLAY) RECLAY(); }); }, { passive: true }); }
     const G_ = HUDGRP ? lkGroups(D_.i, D_.list) : new Map(), order = [...D_.list.filter(j => !G_.has(j))], groups = new Map();
@@ -5811,12 +5813,15 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
     if (lct_) lct_.setText(`LINKS · ${m}/${lbox.querySelectorAll(".lkr").length}`); }
   if (lbox && lkTop) lbox.scrollTop = lkTop;
   if (recShow) recGrip(RECEL); if (lkShow) recGrip(LKEL); RECEL.setCssProps({ "--rcrows": String(RECROWS) }); if (both) recVGrip();
-  RECLAY = () => { if (recShow && hd && box) layPanel(RECEL, hd, box, LH); if (lkShow && lhd && lbox) layPanel(LKEL, lhd, lbox, LH);
+  /* a Links card starts in its slot, or as far up as a long list needs (to Recents' foot, or the top); it holds that place for the note, so searching and folding never move its header */
+  const lkPlace = () => { if (!card || !lkShow || !lbox || LKEL.hidden) return; const z = root.querySelector(".zoom"), H = $("#main").clientHeight, lim = z.offsetHeight ? z.offsetTop - 8 : H - 14, minT = both ? RECEL.offsetTop + RECEL.offsetHeight + 8 : 50, k = [D_.i, minT, lTop, H + $("#trail").offsetHeight, zmh].join(":");
+    if (k === LKPK) return; LKPK = k; const need = LKEL.offsetHeight + lbox.scrollHeight - lbox.clientHeight; LKEL.setCssProps({ "--lct": Math.round(Math.max(minT, Math.min(lTop, lim - need))) + "px" }); };
+  RECLAY = () => { lkPlace(); if (recShow && hd && box) layPanel(RECEL, hd, box, LH); if (lkShow && lhd && lbox) layPanel(LKEL, lhd, lbox, LH);
     if (both && !RECEL.hidden) { const ph = RECEL.offsetHeight; if (ph && Math.abs(ph - RECPH) > 2) { RECPH = ph; win.requestAnimationFrame(() => { if (!dead) recSync(); }); } } };   /* Links' slot follows Recents' real height */
-  win.requestAnimationFrame(RECLAY); }
+  if (card) lkPlace(); win.requestAnimationFrame(RECLAY); }
 /* lay one HUD panel on the shared arc (0.8.287): the arc belongs to the map, centered on its height, so Recents and Links ride one curve. Each row shifts and tilts with it;
    the panel's edges follow the rows (top parallel to the header, bottom under the last row in view), with a hairline divider under the header */
-function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
+function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; if (P.classList.contains("hudcard")) { const sv_ = P.querySelector(":scope > svg.rcbg"); if (sv_) sv_.remove(); return; }   /* a card is straight: nothing to lay on the curve */ const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
   const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, Hm = ($("#main").clientHeight || h) + $("#trail").offsetHeight, m = 4, f = v => v.toFixed(1);
   const Rr = Math.max(Hm, 520) * .62, s3 = y => { const u = Math.max(-1, Math.min(1, (y + oy - Hm / 2) / Rr)); return 90 * (1 - Math.sqrt(1 - u * u)); }, s3Max = Math.max(s3(-oy), s3(Hm - oy));
   const bt = bxr.top - pr.top, bb = bxr.bottom - pr.top, bl = bxr.left - pr.left, st = box.scrollTop, sx = box.scrollLeft;
