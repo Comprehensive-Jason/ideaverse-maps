@@ -2987,8 +2987,8 @@ function ckSFDraw(g, W, VH, cx, cy, F, font){ const sf = ckSF(), dpr = win.devic
       g.globalAlpha = a_ * .9; g.strokeStyle = "#ffffff"; g.lineWidth = 1; g.beginPath(); g.moveTo(p_[0] - L_, p_[1]); g.lineTo(p_[0] + L_, p_[1]); g.moveTo(p_[0], p_[1] - L_); g.lineTo(p_[0], p_[1] + L_); g.stroke();
       g.fillStyle = "#ffffff"; g.beginPath(); g.arc(p_[0], p_[1], 1.6 * a_ + .4, 0, 6.2832); g.fill(); } g.globalAlpha = 1; }
   // the overview map (0.8.94), when it's on in Starfield: the whole sky seen from above, where you are and which way you're heading
-  if (!CKX.mini) ovSet("ck", -1);
-  if (CKX.mini) { const nar = W < 700 || VH < 520, bw = nar ? 104 : 140, bh = nar ? 74 : 100, bx = W - bw - 12, by = nar ? (VH < 520 && W >= 700 ? VH - bh - 8 : 50) : VH - bh - 12; ovSet("ck", by > VH / 2 ? by : -1);   /* Recents and Links stop above it in the corner (fork) */   /* a narrow pane or phone: top right, clear of the scopes (0.8.140) */   /* bottom right (0.8.131) */   /* under the Back button */ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  if (!CKX.mini) { ovSet("ck", -1); ovSet("ckt", -1); }
+  if (CKX.mini) { const nar = W < 700 || VH < 520, bw = nar ? 104 : 140, bh = nar ? 74 : 100, bx = W - bw - 12, by = nar ? (VH < 520 && W >= 700 ? VH - bh - 8 : 50) : VH - bh - 12; ovSet("ck", by > VH / 2 ? by : -1); ovSet("ckt", by > VH / 2 ? -1 : by + bh);   /* Recents and Links stop above it in the corner (fork) */   /* a narrow pane or phone: top right, clear of the scopes (0.8.140) */   /* bottom right (0.8.131) */   /* under the Back button */ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const B of sf.B) { x0 = Math.min(x0, B.x - B.r); x1 = Math.max(x1, B.x + B.r); y0 = Math.min(y0, B.y - B.r); y1 = Math.max(y1, B.y + B.r); }
     const s_ = Math.min((bw - 12) / Math.max(1, x1 - x0), (bh - 12) / Math.max(1, y1 - y0)), mx = x => bx + 6 + (x - x0) * s_ + ((bw - 12) - (x1 - x0) * s_) / 2, my = y => by + 6 + (y - y0) * s_ + ((bh - 12) - (y1 - y0) * s_) / 2;
     g.globalAlpha = 1; g.fillStyle = "rgba(4,5,12,.82)"; g.strokeStyle = "rgba(160,180,255,.28)"; g.beginPath(); g.roundRect(bx, by, bw, bh, 10); g.fill(); g.stroke();
@@ -5620,20 +5620,26 @@ function hudTab(nLinks){ if (!HUDTAB) { HUDTAB = $("#main").createEl("button", {
   if (RECTAB && narrowSync()) win.requestAnimationFrame(() => { try { recSync(); } catch { /* not built yet */ } });
   const on_ = HUDCOL && nLinks > 0; HUDTAB.hidden = !on_; if (on_) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px" }); }   /* at the map's right edge, beside the note panel */ if (on_) { const t_ = `Links · ${nLinks}`; if (HUDTAB.textContent !== t_) HUDTAB.setText(t_);
     HUDTAB.setCssProps({ "--zmh": root.querySelector(".zoom").offsetHeight + "px", "--hth": HUDTAB.offsetHeight + "px" }); } stackTabs(); }   /* its height and the zoom buttons', so it stays above them */
-/* the right edge's tucked tabs in one stack (fork): Recents where it always sat, Links 6px under it, then the support note's tab.
-   A panel that's open keeps its tab's slot, so Links' tab doesn't jump as Recents opens or tucks. They never overlap: in a short pane
-   each tab gets only the room left above the zoom buttons, its name cut short (at least 40px) */
-let STK = "";
-const STKH = { r: 83, h: 100 };
+/* the right edge's tucked tabs in one stack (fork): Links level with the top line of its own popup (LKTOP, from recSync), Recents 6px over it, the support
+   note's tab 6px under it. Each keeps its slot whether its panel is open or tucked. They stay above the zoom buttons and clear of the Starship's overview
+   map, in either corner; in a short pane the stack moves up, and when even that isn't enough the names are cut short (at least 40px each) */
+let STK = "", LKTOP = 260;
+const STKH = { r: 83, h: 100, e: 100 };
 function stackTabs(){ const M = $("#main"), et = root.querySelector(".edtab-right"), zm = root.querySelector(".zoom"); if (!M || !RECTAB || !HUDTAB) return;
-  const vis_ = el => !!el && !el.hidden, Hm = M.clientHeight + (($("#trail") || {}).offsetHeight || 0), lim = zm && zm.offsetHeight ? zm.offsetTop - 8 : M.clientHeight - 8;
+  const vis_ = el => !!el && !el.hidden, Hm = M.clientHeight + (($("#trail") || {}).offsetHeight || 0), ck = view === "cockpit", oy = ck ? cv.getBoundingClientRect().top - M.getBoundingClientRect().top : 0;
+  const top = ck && OVT.ckt >= 0 ? Math.max(44, Math.round(oy + OVT.ckt) + 8) : 44;
+  const lim = Math.min(zm && zm.offsetHeight ? zm.offsetTop - 8 : M.clientHeight - 8, ck && OVT.ck >= 0 ? Math.round(oy + OVT.ck) - 8 : Infinity);
   const nat = el => el.scrollHeight + el.offsetHeight - el.clientHeight;   /* its whole height, even while cut short: the text and the borders */
-  if (vis_(RECTAB) && RECTAB.offsetHeight) STKH.r = nat(RECTAB); if (vis_(HUDTAB) && HUDTAB.offsetHeight) STKH.h = nat(HUDTAB);
-  const rT = Math.max(44, Math.min(Math.round(.16 * Hm - STKH.r / 2), lim - STKH.r)), rH = Math.max(40, lim - rT);
-  const hT = rT + (vis_(RECTAB) || vis_(RECEL) ? Math.min(STKH.r, rH) + 6 : 0), hH = Math.max(40, lim - hT);
-  const eT = hT + (vis_(HUDTAB) || vis_(LKEL) ? Math.min(STKH.h, hH) + 6 : 0), eH = Math.max(40, lim - eT);
-  const key = [rT, hT, eT, rH, hH, eH].join(); if (key === STK) return; STK = key;
-  for (const [el, t_, h_] of [[RECTAB, rT, rH], [HUDTAB, hT, hH], [et, eT, eH]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": h_ + "px" }); } }
+  for (const [k_, el] of [["r", RECTAB], ["h", HUDTAB], ["e", et]]) if (vis_(el) && el.offsetHeight) STKH[k_] = nat(el);
+  const useR = vis_(RECTAB) || vis_(RECEL), useH = vis_(HUDTAB) || vis_(LKEL), useE = vis_(et), gaps = 6 * (useR + useH + useE - 1);
+  /* the tallest a tab may be: .stk's own max-height, or less when they don't all fit, so the long ones give way first */
+  let cap = Math.floor(.22 * Hm); const sum = c => (useR && Math.min(STKH.r, c)) + (useH && Math.min(STKH.h, c)) + (useE && Math.min(STKH.e, c));
+  while (cap > 40 && sum(cap) > lim - top - gaps) cap--;
+  const rH = Math.min(STKH.r, cap), hH = Math.min(STKH.h, cap), eH = Math.min(STKH.e, cap);
+  const hWant = Math.min(LKTOP + 8, lim - hH - (useE ? 6 + eH : 0));   /* the popup's outline starts 8px into its box */
+  const rT = Math.max(top, hWant - 6 - rH), hT = Math.max(top, hWant, useR ? rT + rH + 6 : 0), eT = hT + (useH ? hH + 6 : 0);
+  const key = [rT, hT, eT, rH, hH, eH].join(); if (key === STK && (!et || et.classList.contains("stk"))) return; STK = key;
+  for (const [el, t_, m_] of [[RECTAB, rT, rH], [HUDTAB, hT, hH], [et, eT, eH]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": m_ + "px" }); } }
 function hudCol(c){ HUDCOL = c; if (!NARW) save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
 let SHIPPV = false;   /* the Starship reads ⌘ from the hover itself: its flight keys keep the key from the map (0.9.119) */
 function hudPv(j, x, y, force){ if (j < 0 && typeof RECHV !== "undefined" && RECHV >= 0 && (CMDK || HUDPV || SHIPPV)) return;   /* a Recents row is showing its preview: the map's redraws leave it be */
@@ -5737,7 +5743,7 @@ function recPv(){ if (RECHV < 0 || !RECHVEL || !(CMDK || HUDPV || SHIPPV)) { if 
 const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => { if (view === "cockpit") RECCK = v; else { RECOPEN = v; if (!NARW) save("iv-recopen", v); } };
 /* Starfield's overview map in the bottom-right corner (the Chart's and the Ship's): its top edge in the canvas, px, or -1 while it isn't showing.
    Recents and Links end above it, so a long list never runs over it (fork) */
-const OVT = { sf: -1, ck: -1 };
+const OVT = { sf: -1, ck: -1, ckt: -1 };   /* ckt: the bottom edge of the Ship's when a narrow pane has it in the top-right corner */
 function ovSet(k, y){ y = y < 0 ? -1 : Math.round(y); if (OVT[k] === y) return; OVT[k] = y; win.requestAnimationFrame(() => { try { recSync(); } catch { /* not built yet */ } }); }
 /* narrow desktop panes (fork): Recents and Links stay there as tabs, tucked until you click one, instead of going away as they do on a phone
    (isPhone() is only the pane's width). Going narrow sets aside what was open and tucks both; going wide again brings it back. Nothing done in a narrow pane is saved */
@@ -5753,10 +5759,11 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   /* where they sit: Recents alone near the top; with Links, a little lower, out of the corner. Links always in the same slot, just under where Recents
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
   const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
-  RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" });
+  RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" }); LKTOP = lTop;
   { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch { ft = 0; }
     for (const P of [RECEL, LKEL]) P.setCssProps({ "--rcfoot": ft + "px" }); RECFOOT = ft; }   /* clear of the overview map, with 10px to spare (fork) */
   if (on && !recIsOpen()) { const t_ = "Recents"; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
+  stackTabs();
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
