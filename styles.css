@@ -2528,7 +2528,7 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm .ckany .ckkey kbd{flex:none}
 }
 /* the right edge's tucked tabs stack (fork): Recents, Links right under it, the support note's tab below; stackTabs() sets each top */
-.ivm main .dtab.stk{top:var(--stt);transform:none;max-height:min(calc(.22*(100% + var(--trk))), var(--stm,100%))}
+.ivm main .dtab.stk{top:var(--stt);transform:none;max-height:var(--stm,none)}
 /* Settings → Color notes by: its steps, and a preview of the groups and colors in use */
 .ivm-cprev { padding: 8px 10px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); color: var(--text-normal); }
 .ivm-cprev > div + div { margin-top: 6px; }

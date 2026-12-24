@@ -5624,14 +5624,17 @@ function stackTabs(){ const M = $("#main"), et = root.querySelector(".edtab-righ
   const nat = el => el.scrollHeight + el.offsetHeight - el.clientHeight;   /* its whole height, even while cut short: the text and the borders */
   for (const [k_, el] of [["r", RECTAB], ["h", HUDTAB], ["e", et]]) if (vis_(el) && el.offsetHeight) STKH[k_] = nat(el);
   const useR = vis_(RECTAB) || vis_(RECEL), useH = vis_(HUDTAB) || vis_(LKEL), useE = vis_(et), gaps = 6 * (useR + useH + useE - 1);
-  /* the tallest a tab may be: .stk's own max-height, or less when they don't all fit, so the long ones give way first */
-  let cap = Math.floor(.22 * Hm); const sum = c => (useR && Math.min(STKH.r, c)) + (useH && Math.min(STKH.h, c)) + (useE && Math.min(STKH.e, c));
+  /* the tallest a tab may be: 22% of the map, for the support note's long name (Recents and Links are short, and Links' count comes last, so they show whole),
+     or less when they don't all fit, so the long ones give way first */
+  let cap = Math.max(Math.floor(.22 * Hm), useR ? STKH.r : 0, useH ? STKH.h : 0); const sum = c => (useR && Math.min(STKH.r, c)) + (useH && Math.min(STKH.h, c)) + (useE && Math.min(STKH.e, c));
   while (cap > 40 && sum(cap) > lim - top - gaps) cap--;
   const rH = Math.min(STKH.r, cap), hH = Math.min(STKH.h, cap), eH = Math.min(STKH.e, cap);
   const hWant = Math.min(LKTOP + 8, lim - hH - (useE ? 6 + eH : 0));   /* the popup's outline starts 8px into its box */
   const rT = Math.max(top, hWant - 6 - rH), hT = Math.max(top, hWant, useR ? rT + rH + 6 : 0), eT = hT + (useH ? hH + 6 : 0);
-  const key = [rT, hT, eT, rH, hH, eH].join(); if (key === STK && (!et || et.classList.contains("stk"))) return; STK = key;
-  for (const [el, t_, m_] of [[RECTAB, rT, rH], [HUDTAB, hT, hH], [et, eT, eH]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": m_ + "px" }); } }
+  /* only a tab that must be cut gets a max-height: the heights are whole pixels, and one rounded down turned "Links · 12" into "Links · 1…" */
+  const mx = h => h > cap ? cap + "px" : "none", rM = mx(STKH.r), hM = mx(STKH.h), eM = mx(STKH.e);
+  const key = [rT, hT, eT, rM, hM, eM].join(); if (key === STK && (!et || et.classList.contains("stk"))) return; STK = key;
+  for (const [el, t_, m_] of [[RECTAB, rT, rM], [HUDTAB, hT, hM], [et, eT, eM]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": m_ }); } }
 function hudCol(c){ HUDCOL = c; if (!NARW) save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
 let SHIPPV = false;   /* the Starship reads ⌘ from the hover itself: its flight keys keep the key from the map (0.9.119) */
 function hudPv(j, x, y, force){ if (j < 0 && typeof RECHV !== "undefined" && RECHV >= 0 && (CMDK || HUDPV || SHIPPV)) return;   /* a Recents row is showing its preview: the map's redraws leave it be */
