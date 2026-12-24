@@ -49,6 +49,7 @@ export const DEFAULTS = {
   upProps: ["up"], relatedProps: ["related"], collectionProps: ["collections"], rankProps: ["rank"],   // property names (any capitalization); a note may use any of a list
   mdLinks: false,         // also count markdown links to notes ([text](Note.md)); off by default
   folderColors: [],       // "folder: #hex" lines: your own color for a top folder on the folder-colored maps
+  colorBy: "folder",      // "graph": notes on those maps take graph view's color group colors instead, their folder's when no group matches
   fileDates: true,        // a note with no created date and no date in its name is dated by when its file was made
   l5Top: 0,               // the N highest-scoring notes become Level 5; 0 = scale with the vault
   l4MapLinks: 3, l3MinOut: 10, l3Density: 0.5, promoteL4: 6.5, promoteL3: 5.5, navJaccard: 0.7,
@@ -61,6 +62,24 @@ export const folderColorMap = l => { const m = new Map();
     const f = s.slice(0, at).trim().split("/")[0].trim().toLowerCase(), c = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.slice(at + 1).trim());
     if (f && c) m.set(f, "#" + (c[1].length === 3 ? c[1].replace(/./g, x => x + x) : c[1]).toLowerCase()); }
   return m; };
+
+/** Obsidian graph view's color groups (graph.json), read the way graph view reads them: the first group a note matches colors it.
+    Queries of tag:#x (the tag and its nested tags) and path:x (a piece of the path), alone or joined by OR, both any case;
+    a group with any other search syntax is left out rather than guessed at. → { groups: [{label, hex}], match(path, tags) → group index or -1 } */
+export const graphGroups = json => {
+  const groups = [], terms = [];
+  for (const cg of json && Array.isArray(json.colorGroups) ? json.colorGroups : []) {
+    const q = String(cg && cg.query || "").trim(), rgb = cg && cg.color && cg.color.rgb;
+    if (!q || typeof rgb !== "number") continue;
+    const ts = q.split(/\s+OR\s+/).map(t => /^(tag|path):(?:"([^"]*)"|(\S+))$/i.exec(t.trim()));
+    if (ts.some(t => !t)) continue;
+    const parts = ts.map(t => { const kind = t[1].toLowerCase(), raw = t[2] ?? t[3]; return { kind, raw, v: (kind === "tag" ? raw.replace(/^#/, "") : raw).toLowerCase() }; });
+    if (parts.some(p => !p.v)) continue;
+    groups.push({ label: parts.map(p => p.kind === "tag" ? "#" + p.raw.replace(/^#/, "") : p.raw).join(" or "), hex: "#" + (rgb & 0xffffff).toString(16).padStart(6, "0") });
+    terms.push(parts); }
+  const match = (path, tags) => { const p = String(path || "").toLowerCase(), tl = (Array.isArray(tags) ? tags : []).map(t => String(t).replace(/^#/, "").toLowerCase());
+    return terms.findIndex(parts => parts.some(x => x.kind === "tag" ? tl.some(t => t === x.v || t.startsWith(x.v + "/")) : p.includes(x.v))); };
+  return { groups, match }; };
 
 const under = (rel, prefixes) => prefixes.some(p => p && (rel === p || rel.startsWith(p + "/")));
 const base = p => p.slice(p.lastIndexOf("/") + 1);
