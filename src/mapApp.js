@@ -4737,7 +4737,7 @@ let raf = 0; function draw(){ if (HOLOPAUSE && typeof holoOn === "function" && h
 // paint now, not next frame: a resized canvas is blank until it's drawn again, and waiting a frame showed that blank (the map blinked when the top bar tucked away)
 function drawNow(){ if (HOLOPAUSE && typeof holoOn === "function" && holoOn()) return; if (raf) { win.cancelAnimationFrame(raf); frames.delete(raf); raf = 0; } render(); }
 function animateTo(t){ const k0=k, x0=tx, y0=ty, t0=performance.now(), dur=420, mid = morphId;
-  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.max(0, Math.min(1,(now-t0)/dur)), e = 1-Math.pow(1-p,3);   /* a frame can carry a time from before the glide began: below 0 the zoom turned negative and the map stuck there (fork) */
     k = k0 + (t.k-k0)*e; tx = x0 + (t.tx-x0)*e; ty = y0 + (t.ty-y0)*e; render(); if (p<1) RAF(step); };
   RAF(step); }
 let sphTw = 0, sphTurning = false;
@@ -6228,7 +6228,7 @@ function makeEd(kind){
     async open(i){ const p = N[i].path, prevP = o.path; if (!o.ed) { o.ed = host.editCard(); body.appendChild(o.ed.el); }
       const nw = o.path !== p; o.path = p; t.setText(N[i].title); if (nw) { o.open_ = ""; o.sub_ = ""; } fillStrip(o, i); edLook(el); const was = el.hidden; el.hidden = o.col; o.key = ""; o.place(); if (was !== el.hidden) edFree();
       if (kind === "right" && nw) { supHist(p); hudFollow(i); if (holoOn()) supTab(i, prevP); }   /* in the Holodeck every note beside you has a tab (0.9.42) */   /* a note that opens beside is the active one: the HUD, and in Focus the graph, follow it (0.9.28) */
-      if (nw) { await o.ed.open(p); o.ed.resize(); propKeep(el); } } };
+      if (nw) { const ed_ = o.ed; await ed_.open(p); if (o.ed !== ed_) return; /* closed while the note was loading (Edit mode flipped off) */ ed_.resize(); propKeep(el); } } };
   /* drag a title bar onto the other note and they swap (0.9.42): a plain click still tucks it away */
   { let hd_ = null, swallow = false;
     hd.addEventListener("pointerdown", e => { if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest("button") || !o.path) return; hd_ = { x: e.clientX, y: e.clientY, on: false, gh: null, tgt: null };
@@ -6339,6 +6339,11 @@ function histGo(d_){ const q = HPOS + d_; if (q < 0 || q >= HIST.length) return;
 function edFree(){ holoSync(); EDLW = !EDS.left.el.hidden ? edRect("left").x + edRect("left").w + 12 : 0; for (const o of Object.values(EDS)) { o.key = ""; o.place(); } }
 function panBack(){ if (PANAUTO && EDS.left.el.hidden) { PANAUTO = false; setCollapsed(false, true); } }   // the note panel returns when the primary note closes
 function closeEds(){ for (const o of Object.values(EDS)) o.close(); panBack(); }
+// Display → Edit mode, switched in place (fork): it used to rebuild the whole map, which blinked, slid the tucked panels out and back, and let go of the note you were on
+function editMode(on){ if (on === EDITM) return; const held = HOLOPAUSE && holoOn(); EDITM = on; save("iv-editm", on); orbKey = "";
+  if (!on) { closeEds(); if (held) holoCatchUp(); }   /* a map paused behind the Holodeck missed your last moves */
+  else if (edOn() && sel >= 0 && vis[sel]) { tabTake(sel); void openMain(sel); }   /* the note you're on opens, as if you had just picked it */
+  edFree(); syncOrbs(); cmpSync(); arenaSync(); if (view === "compass") refitSoon(); draw(); }
 async function openMain(i){ if (!edOn() || i < 0 || !vis[i]) { EDS.left.close(); if (!edOn()) EDS.right.close(); if (PANAUTO) { PANAUTO = false; setCollapsed(false, true); } return; }
   const m = edMain();
   if (m.el.hidden && !m.col && !drawerCollapsed) { PANAUTO = true; setCollapsed(true, true); }   // the editor shows the note: the note panel tucks away (its tab brings it back)
@@ -8685,9 +8690,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   alCb.onchange = () => { if (alCb.checked !== showAll) $("#alllinks").click(); };
   /* Edit mode became the map's way of working (0.8.214): its switch and the indented group are gone, and what it held sits at the top level:
      the editor's theme and opacity together, note mini-previews, and orb tab names (orb tabs themselves are always on) */
-  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map rebuilds itself to match */
+  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map stays as it is and only the editors come and go (editMode) */
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = EDITM; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Edit mode" });
-    cb.onchange = () => { save("iv-editm", cb.checked); if (host.remount) host.remount(); }; }
+    l.classList.add("editm"); cb.onchange = () => editMode(cb.checked); }
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = HOLOPAUSE; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Pause the map behind the Holodeck" });
     cb.onchange = () => { holoPause(cb.checked); }; }
   { const g = DI.p;
