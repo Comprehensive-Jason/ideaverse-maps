@@ -5710,7 +5710,7 @@ const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => 
 /* Starfield's overview map in the bottom-right corner (the Chart's and the Ship's): its top edge in the canvas, px, or -1 while it isn't showing.
    Recents and Links end above it, so a long list never runs over it (fork) */
 const OVT = { sf: -1, ck: -1 };
-function ovSet(k, y){ y = y < 0 ? -1 : Math.round(y); if (OVT[k] === y) return; OVT[k] = y; win.requestAnimationFrame(() => { try { recSync(); } catch (_) { /* not built yet */ } }); }
+function ovSet(k, y){ y = y < 0 ? -1 : Math.round(y); if (OVT[k] === y) return; OVT[k] = y; win.requestAnimationFrame(() => { try { recSync(); } catch { /* not built yet */ } }); }
 function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); const on = RECON && !isPhone() && (view === "cockpit" || edOn()); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
@@ -5720,7 +5720,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
   const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" });
-  { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch (_) { ft = 0; }
+  { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch { ft = 0; }
     for (const P of [RECEL, LKEL]) P.setCssProps({ "--rcfoot": ft + "px" }); RECFOOT = ft; }   /* clear of the overview map, with 10px to spare (fork) */
   if (on && !recIsOpen()) { const t_ = "Recents"; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
