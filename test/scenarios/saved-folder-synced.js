@@ -37,9 +37,9 @@ module.exports = async ({ page, sleep }) => {
       // another device's file shows up while the first save here waits
       await start(8, null); p.settings.viewsFolder = 'New8'; await p.saveSettings('viewsFolder'); save('One'); await wait(150); await V.adapter.write(`New8/${name}`, text(['Theirs'])); await wait(2500); await check('a file that shows up while the first save waits', 8, 'One,Ours,Theirs');
       // half of a synced file is on disk and still being read when a waiting save comes due; what was deleted there stays deleted
-      await start(9); p.settings.viewsFolder = 'New9'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); const id9 = JSON.parse(await raw('New9')).id; V.read = async function (f) { const t = await vread.call(this, f); await wait(900); return t; };
+      await start(9); p.settings.viewsFolder = 'New9'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); const { ids } = JSON.parse(await raw('New9')); V.read = async function (f) { const t = await vread.call(this, f); await wait(900); return t; };
       await V.adapter.write(`New9/${name}`, '{"views": [{"na'); save('Just saved'); await wait(700); const nine = await raw('New9'); out.push(['a save due while half a file is being read', nine === '{"views": [{"na', nine]);
-      await V.adapter.write(`New9/${name}`, JSON.stringify({ ...JSON.parse(text(['One', 'Theirs'])), id: id9, changed: {}, deleted: { views: { Ours: Date.now() } } })); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
+      await V.adapter.write(`New9/${name}`, JSON.stringify({ ...JSON.parse(text(['One', 'Theirs'])), ids, changed: {}, deleted: { views: { Ours: Date.now() } } })); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
       // folder emojis: the ones only this map has are added to the file's
       p.data.state['iv-emofold'] = { Parts: '🔧' }; await start(10, JSON.stringify({ groups: [], tours: [], views: [], emojis: { Zettelkasten: '🗃️' } })); p.settings.viewsFolder = 'New10'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200);
       const ten = JSON.parse(await raw('New10')).emojis; out.push(['folder emojis are merged too', ten.Parts === '🔧' && ten.Zettelkasten === '🗃️', ten]);
@@ -48,7 +48,7 @@ module.exports = async ({ page, sleep }) => {
      }
      if (!part || part === 3) {
       const leaf = () => app.workspace.getLeavesOfType('ideaverse-maps')[0], q = s => document.querySelector('.ivm ' + s), json = async k => JSON.parse(await raw('New' + k)), to = async k => { p.settings.viewsFolder = 'New' + k; await p.saveSettings('viewsFolder'); };
-      const reread = () => { p.saved.was = JSON.parse(JSON.stringify(p.saved.copy())); }, all = async (k, o) => { let old = {}; try { old = await json(k); } catch { /* half a file */ } return V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, id: old.id, changed: old.changed, deleted: old.deleted, ...o })); }, one = n => ({ name: n, view: 'emergence', mode: 'time' });
+      const reread = () => { p.saved.was = JSON.parse(JSON.stringify(p.saved.copy())); }, all = async (k, o) => { let old = {}; try { old = await json(k); } catch { /* half a file */ } return V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, ids: old.ids, changed: old.changed, deleted: old.deleted, ...o })); }, one = n => ({ name: n, view: 'emergence', mode: 'time' });
       const emoji = async () => { q('.emolink').click(); await wait(50); q('.emob').click(); await wait(50); q('.emog').click(); };
       // the map closes right after a save, and another device's change came in just before it
       await start(11); await to(11); save('One'); await wait(1200); save('Just saved'); await all(11, { views: ['Ours', 'One', 'Theirs', 'Theirs too'].map(one) }); leaf().detach(); await wait(1500);

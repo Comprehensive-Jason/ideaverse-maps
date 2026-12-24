@@ -3,7 +3,8 @@
 // stamped with its time, and so is every deletion. Two copies then merge the same way in any order: for each name, the latest change wins. Nothing has
 // to remember who saw what, and what only one copy has is never taken for a deletion.
 // A collection has an id: the folder of its first views file, or a random one if it was begun before a folder was picked. It keeps the id when it moves.
-// Two different collections can meet (the folder is set to one that already has a views file): then everything in both stays, whatever was deleted from either.
+// Two collections can meet (the folder is set to one that already has a views file): the result has the ids of both. A copy's deletions count only
+// where its collection takes in the whole of the other: what was deleted from one folder's views says nothing about views it never held.
 const LISTS = ["groups", "views", "tours"], KINDS = [...LISTS, "emojis"], KEY = { groups: "iv-vgroups", views: "iv-views", tours: "iv-tours", emojis: "iv-emofold" }, YEAR = 365 * 864e5, JUST = .001;   // JUST after a time in ms: before any real change that follows it
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), clone = o => JSON.parse(JSON.stringify(o)), names = l => l.map(x => x.name), at = (l, n) => l.find(x => x.name === n);
 const dict = o => o && typeof o === "object" && !Array.isArray(o) ? o : null, own = (o, n) => o && Object.prototype.hasOwnProperty.call(o, n) ? o[n] : undefined, time = (t, k, n) => +own(t[k], n) || 0;
@@ -20,7 +21,7 @@ export const SAVED_KEYS = [...Object.values(KEY), "iv-savedat"];
 /** A copy as it's merged: the lists (emojis as {name, v}), when each item changed (changed), was deleted (deleted), and each list was last reordered (changed.order).
     since: the time for what has no stamp in a views file (an older version wrote it, or it was put in by hand). */
 export function copyOf(o, since = 0) {
-  const c = { id: typeof o.id === "string" && o.id || undefined, groups: list(o.groups), views: list(o.views), tours: list(o.tours), emojis: pairs(o.emojis), changed: times(o.changed), deleted: times(o.deleted) };
+  const c = { ids: [...new Set((Array.isArray(o.ids) ? o.ids : []).filter(x => typeof x === "string"))].sort(), groups: list(o.groups), views: list(o.views), tours: list(o.tours), emojis: pairs(o.emojis), changed: times(o.changed), deleted: times(o.deleted) };
   if (since) for (const k of KINDS) { for (const n of names(c[k])) if (!time(c.changed, k, n)) c.changed[k][n] = since; if (k !== "emojis" && !dict(o.changed)) c.changed.order[k] = since; }
   return c; }
 const inCommon = (a, b) => names(a.filter(x => at(b, x.name)));
@@ -40,16 +41,15 @@ function mergeKind(out, k, mine, theirs, file) {
   for (const n of names(rest)) { if (!at(all, n)) continue; if (!order.includes(n)) order.splice(prev + 1, 0, n); prev = order.indexOf(n); }
   out[k] = k === "emojis" ? all.sort(byName) : order.map(n => at(all, n)); out.changed[k] = changed; out.deleted[k] = deleted; if (to && k !== "emojis") out.changed.order[k] = to; }
 
-/** a as it meets b, another collection: what a deleted says nothing about what b has, and what b deleted nothing about what a has. */
+/** a as it meets b: without the deletions of what b has, unless a's collection takes in all of b's (one with no ids yet is the same as any). */
 function meets(a, b) {
-  const o = { ...a, changed: times(a.changed), deleted: times(a.deleted) };
-  for (const k of KINDS) { for (const n of names(b[k])) delete o.deleted[k][n]; for (const n of names(a[k])) { const gone = time(b.deleted, k, n); if (gone) o.changed[k][n] = Math.max(time(a.changed, k, n), gone + JUST); } }
-  return o; }
+  if (!a.ids.length || b.ids.every(x => a.ids.includes(x))) return a;
+  const deleted = times(a.deleted); for (const k of KINDS) for (const n of names(b[k])) delete deleted[k][n]; return { ...a, deleted }; }
 
 /** Two copies as one. file: theirs is the views file (what it holds stands if there's no telling which is newer). */
 export function mergeCopies(mine, theirs, file = false) {
-  if (mine.id && theirs.id && mine.id !== theirs.id) [mine, theirs] = [meets(mine, theirs), meets(theirs, mine)];
-  const out = { id: [mine.id, theirs.id].filter(Boolean).sort()[0], changed: times(), deleted: times() }; for (const k of KINDS) mergeKind(out, k, mine, theirs, file);
+  [mine, theirs] = [meets(mine, theirs), meets(theirs, mine)];
+  const out = { ids: [...new Set([...mine.ids, ...theirs.ids])].sort(), changed: times(), deleted: times() }; for (const k of KINDS) mergeKind(out, k, mine, theirs, file);
   out.views = out.views.map(v => { if (!v.group || at(out.groups, v.group)) return v; const w = { ...v }; delete w.group; return w; });   // its group was deleted
   return out; }
 
@@ -62,7 +62,7 @@ export function stampChanges(was, is, now = Date.now()) {
   return is; }
 
 const sorted = t => Object.fromEntries(Object.entries(t).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))]));
-const inFile = c => ({ id: c.id, groups: c.groups, views: c.views, tours: c.tours, emojis: unpair(c.emojis), changed: sorted(c.changed), deleted: sorted(c.deleted) });
+const inFile = c => ({ ids: c.ids, groups: c.groups, views: c.views, tours: c.tours, emojis: unpair(c.emojis), changed: sorted(c.changed), deleted: sorted(c.deleted) });
 const SEED = { groups: [{ name: "Base", open: true }], views: [{ name: "Emergence", view: "emergence", mode: "time", group: "Base" }, { name: "Emergence · Space-Time", view: "spacetime", mode: "time", group: "Base" }] };
 /** c without the starter views a new device made for itself (while untouched), when the other copy already has views of its own. */
 function unseed(c, other) {
@@ -76,9 +76,9 @@ function unseed(c, other) {
 export class SavedViews {
   constructor(io) { this.io = io; this.maps = new Map(); this.queue = Promise.resolve(); this.cancel = null; this.owed = null; this.was = clone(this.copy()); }
   /** This device's copy. at: the folder it was last merged in, if any. */
-  copy() { const g = k => this.io.get(k), o = dict(g("iv-savedat")) || {}; return { at: o.folder, ...copyOf({ id: o.id, groups: g(KEY.groups), views: g(KEY.views), tours: g(KEY.tours), emojis: g(KEY.emojis), changed: o.changed, deleted: o.deleted }) }; }
+  copy() { const g = k => this.io.get(k), o = dict(g("iv-savedat")) || {}; return { at: o.folder, ...copyOf({ ids: o.ids, groups: g(KEY.groups), views: g(KEY.views), tours: g(KEY.tours), emojis: g(KEY.emojis), changed: o.changed, deleted: o.deleted }) }; }
   get() { const c = clone(this.copy()); return { groups: c.groups, views: c.views, tours: c.tours, emojis: unpair(c.emojis) }; }   // a map's own, to change as it likes until it puts them
-  stamps(c, folder) { const o = this.io.get("iv-savedat"), n = { folder: folder || (o && o.folder), id: c.id, changed: sorted(c.changed), deleted: sorted(c.deleted) }; if (!same(o, n)) this.io.set("iv-savedat", n); }
+  stamps(c, folder) { const o = this.io.get("iv-savedat"), n = { folder: folder || (o && o.folder), ids: c.ids, changed: sorted(c.changed), deleted: sorted(c.deleted) }; if (!same(o, n)) this.io.set("iv-savedat", n); }
   /** Keep c as this device's copy. news: the maps show something else, even if this copy already holds c. */
   keep(c, folder, news = false) { const b = this.copy();
     for (const k of KINDS) if (!same(b[k], c[k])) { news = true; this.io.set(KEY[k], k === "emojis" ? unpair(c[k]) : c[k]); }
@@ -94,13 +94,13 @@ export class SavedViews {
   close(cb) { this.maps.delete(cb); }
   /** A map changed some of it: {groups, views, tours, emojis}, any of them. Not one that has closed: it no longer hears of changes, so its lists may be old. */
   put(part, cb) { if (!this.maps.has(cb)) return; for (const k of KINDS) if (part[k]) this.io.set(KEY[k], clone(part[k]));
-    const c = stampChanges(this.was, this.copy()); if (same(c, this.was)) return; if (!c.id) c.id = this.io.folder() || "~" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const c = stampChanges(this.was, this.copy()); if (same(c, this.was)) return; if (!c.ids.length) c.ids = [this.io.folder() || "~" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)];
     this.stamps(c); this.was = clone(this.copy()); if (this.maps.get(cb)) this.owed = {}; this.tell(cb);   // owed: this one is written even if its map closes first
     if (this.cancel) this.cancel(); this.cancel = this.io.later(() => this.sync()); }
   /** Sync brought other plugin data, already in place: ours is the copy from before. */
   synced(ours) { const theirs = this.copy(), a = this.known(ours), b = this.known(theirs); this.keep(mergeCopies(unseed(a, b), unseed(b, a)), theirs.at || ours.at, true); if (this.maps.size) void this.sync(); }
   /** A copy that was never merged with the file in this folder has the folder for an id only as a guess: the other copy knows. */
-  known(c) { return !c.at && c.id === this.io.folder() ? { ...c, id: undefined } : c; }
+  known(c) { return !c.at && c.ids.join() === this.io.folder() ? { ...c, ids: [] } : c; }
   /** Merge with the views file, and write it if this copy has something it doesn't. One at a time. */
   sync() { if (this.cancel) this.cancel(); this.cancel = null; return this.queue = this.queue.then(() => this.run()).catch(e => console.warn("Maps of the Ideaverse: couldn't read or write the saved views file", e)); }
   /** The plugin unloads: don't leave a save waiting. */
@@ -111,11 +111,11 @@ export class SavedViews {
       let there = null; if (f.text !== null) { try { there = dict(JSON.parse(f.text)); } catch { /* half-synced */ } if (!there) return; this.take(there, f.mtime, dir); }   // not whole: left alone, and read again when it changes
       const c = this.copy(), owed = this.owed, done = () => { if (this.owed === owed) this.owed = null; }; if (!there && !KINDS.some(k => c[k].length)) return;
       // everything in the file has a time (1: from before changes were stamped), so what has none was put in by hand
-      c.id ||= dir; for (const k of KINDS) for (const n of names(c[k])) if (!time(c.changed, k, n)) c.changed[k][n] = 1;
+      if (!c.ids.length) c.ids = [dir]; for (const k of KINDS) for (const n of names(c[k])) if (!time(c.changed, k, n)) c.changed[k][n] = 1;
       const body = inFile(c); if (there && same(body, inFile(copyOf(there)))) { done(); return; }
       if (!owed && ![...this.maps.values()].includes(true)) return; this.stamps(c, dir); this.was = clone(this.copy());
       if (await this.io.write(dir, JSON.stringify({ about: "Saved views and recorded tours from Maps of the Ideaverse", saved: new Date().toISOString().slice(0, 10), ...body }, null, 1), f.text)) { done(); return; } } }
-  take(there, mtime, dir) { const mine = this.known(this.copy()), theirs = copyOf(there, mtime || 1); theirs.id ||= dir;
+  take(there, mtime, dir) { const mine = this.known(this.copy()), theirs = copyOf(there, mtime || 1); if (!theirs.ids.length) theirs.ids = [dir];
     // the first merge since changes are stamped: before that, the file's emojis replaced this copy's as a map opened
     if (!mine.at && dict(there.emojis)) mine.emojis = mine.emojis.filter(e => time(mine.changed, "emojis", e.name) || at(theirs.emojis, e.name));
     this.keep(mergeCopies(unseed(mine, theirs), theirs, true), dir); }
