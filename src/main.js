@@ -86,8 +86,14 @@ export default class IdeaverseMapsPlugin extends Plugin {
       and wrote all of it back on the next map tweak, so a device that opened first put its old settings and choices on every other device.
       Now the file wins, except for choices made here that haven't been saved yet; then open maps redraw, with a rescan if settings changed. */
   async onExternalSettingsChange() {
-    window.clearTimeout(this.saveTimer); this.merging = true;   // a pending save waits for the merge, or it writes the old copy over the new file
-    let saved; try { saved = (await this.loadData()) || {}; } finally { this.merging = false; }
+    window.clearTimeout(this.saveTimer);   // a pending save waits for the merge, or it writes the old copy over the new file
+    const read = this.readGen = (this.readGen || 0) + 1; this.merging = (this.merging || 0) + 1;
+    let saved = null;
+    try { for (let t = 0; ; t++) { try { saved = (await this.loadData()) || {}; break; } catch (e) { if (t >= 2) throw e; await new Promise(r => window.setTimeout(r, 1000)); } } }   // half-written by Sync: read again
+    catch (e) { console.warn("Maps of the Ideaverse: couldn't read the synced settings", e); }
+    finally { this.merging--; }
+    if (read !== this.readGen) return;   // a newer change came in while this one was read: that read merges
+    if (!saved) { if (this.unsaved && this.unsaved.size) this.queueSave(); return; }
     const before = JSON.stringify(this.data);
     const state = Object.assign({}, saved.state || {});
     for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
@@ -103,7 +109,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
       const tab = this.settingTab;
       if (tab && tab.containerEl.isConnected) tab.display();
       this.graph = null; this.dirty = false; this.changed = new Set(); this.scanGen = (this.scanGen || 0) + 1;   // a scan already running starts over
-      for (const v of this.basesViews || []) await v.reload();
+      for (const v of this.basesViews || []) if (v.map) await v.reload();   // one still mounting gets the new graph from its scan
     }
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof MapView && leaf.view.map) await leaf.view.reload();
   }
