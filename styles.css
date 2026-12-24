@@ -2530,3 +2530,11 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 }
 /* the right edge's tucked tabs stack (fork): Recents, Links right under it, the support note's tab below; stackTabs() sets each top */
 .ivm main .dtab.stk{top:var(--stt);transform:none;max-height:min(calc(.22*(100% + var(--trk))), var(--stm,100%))}
+/* Settings → Color notes by: its steps, and a preview of the groups and colors in use */
+.ivm-cprev { padding: 8px 10px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); color: var(--text-normal); }
+.ivm-cprev > div + div { margin-top: 6px; }
+.ivm-cprev b { display: block; }
+.ivm-steps > div + div { margin-top: 6px; }
+.ivm-steps { overflow-wrap: anywhere; }
+.ivm-gg { display: inline-block; margin-right: 10px; }
+.ivm-gg i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: var(--gg); }
