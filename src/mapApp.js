@@ -5598,7 +5598,8 @@ let HUDCOL = pref("iv-hudcol", false) === true, HUDPV = pref("iv-hudpv", false) 
 // the list tucks away to a tab on the right edge (0.8.145): a click on its header tucks it, the tab brings it back; the Cockpit's list too
 function hudTab(nLinks){ if (!HUDTAB) { HUDTAB = $("#main").createEl("button", { cls: "dtab hudtab", attr: { type: "button", "aria-label": "Show the links", title: "Show the links" } }); HUDTAB.hidden = true;
     HUDTAB.addEventListener("pointerdown", e => e.stopPropagation()); HUDTAB.onclick = e => { e.stopPropagation(); hudCol(false); }; }
-  const on_ = HUDCOL && nLinks > 0; HUDTAB.hidden = !on_; if (on_) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px", "--zmh": root.querySelector(".zoom").offsetHeight + "px" }); }   /* at the map's right edge, beside the note panel, and above the zoom buttons */ if (on_) { const t_ = `‹  Links · ${nLinks}`; if (HUDTAB.textContent !== t_) HUDTAB.setText(t_); } }
+  const on_ = HUDCOL && nLinks > 0; HUDTAB.hidden = !on_; if (on_) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px" }); }   /* at the map's right edge, beside the note panel */ if (on_) { const t_ = `Links · ${nLinks}`; if (HUDTAB.textContent !== t_) HUDTAB.setText(t_);
+    HUDTAB.setCssProps({ "--zmh": root.querySelector(".zoom").offsetHeight + "px", "--hth": HUDTAB.offsetHeight + "px" }); } }   /* its height and the zoom buttons', so it stays above them */
 function hudCol(c){ HUDCOL = c; save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
 let SHIPPV = false;   /* the Starship reads ⌘ from the hover itself: its flight keys keep the key from the map (0.9.119) */
 function hudPv(j, x, y, force){ if (j < 0 && typeof RECHV !== "undefined" && RECHV >= 0 && (CMDK || HUDPV || SHIPPV)) return;   /* a Recents row is showing its preview: the map's redraws leave it be */
@@ -5709,7 +5710,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
   const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" });
-  if (on && !recIsOpen()) { const t_ = `‹  Recents`; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
+  if (on && !recIsOpen()) { const t_ = "Recents"; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
