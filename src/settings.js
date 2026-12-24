@@ -28,11 +28,11 @@ export class MapsSettingTab extends PluginSettingTab {
 
   /** A setting you're still typing or dragging: saved once you pause. Until then a Sync read keeps what you just set. */
   changed(key) { (this.plugin.unsavedSettings ||= new Set()).add(key); this.keep(); }
-  /** Save what changed() is waiting on. While a Sync read is under way it stays there: that read merges it, setting by setting, and saves. */
-  flush() { const p = this.plugin; if (p.unsavedSettings && !p.merging) void p.saveSettings(); }
+  /** Save what changed() is waiting on. During a Sync read it's queued instead: the read merges it, setting by setting, or the queue saves it afterwards. */
+  flush() { const p = this.plugin; if (!p.unsavedSettings) return; if (p.merging) p.queueSave(); else void p.saveSettings(); }
   /** Stop redrawing the color preview when graph view saves its groups. */
   unwatch() { if (this.onGroups) this.plugin.recolor.delete(this.onGroups); this.onGroups = null; }
-  hide() { this.unwatch(); this.flush(); super.hide(); }
+  hide() { this.unwatch(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
 
   /** Obsidian calls this each time it thinks data.json changed outside the app, and the plugin's own quick saves can look like that. Drawing the
       tab again takes the field you're typing in away, so it's done only when redraw() says the settings really changed. */
