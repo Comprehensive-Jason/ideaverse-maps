@@ -21,6 +21,7 @@ const makeView = BasesView => class MapBasesView extends BasesView {
   baseStore() {
     const KEY = "maps-of-the-ideaverse", main = this.plugin.store;
     this.own = {}; let loaded = false;
+    this.flushOwn = () => { this.saveTimer = null; load(); try { this.config.set(KEY, JSON.parse(JSON.stringify(this.own))); } catch (e) { console.warn("Maps of the Ideaverse: couldn't save this base's map settings", e); } };
     const load = () => { if (loaded || !this.config) return; loaded = true;   // the config can arrive after the view is created
       try { const v = this.config.get(KEY); if (v && typeof v === "object") this.own = Object.assign({}, v, this.own); } catch { /* keep what we have */ } };
     return {
@@ -30,7 +31,7 @@ const makeView = BasesView => class MapBasesView extends BasesView {
         if (JSON.stringify(value) === JSON.stringify(Object.prototype.hasOwnProperty.call(this.own, key) ? this.own[key] : main.get(key))) return;
         if (value === undefined) delete this.own[key]; else this.own[key] = value;
         window.clearTimeout(this.saveTimer);
-        this.saveTimer = window.setTimeout(() => { load(); try { this.config.set(KEY, JSON.parse(JSON.stringify(this.own))); } catch (e) { console.warn("Maps of the Ideaverse: couldn't save this base's map settings", e); } }, 1000);
+        this.saveTimer = window.setTimeout(this.flushOwn, 1000);
       },
     };
   }
@@ -58,7 +59,8 @@ const makeView = BasesView => class MapBasesView extends BasesView {
   currentPaths() { const d = this.data, rows = d && Array.isArray(d.data) ? d.data : []; return rows.map(e => e && e.file && e.file.path).filter(Boolean); }
   onDataUpdated() { this.paths = this.currentPaths(); if (this.map) { this.map.setBaseInfo && this.map.setBaseInfo(this.baseInfo()); this.map.setScope(this.paths); } }
   /** Called by the plugin after a rescan. */
-  async reload() { if (this.map) { this.map.destroy(); this.map = null; } await this.mount(); }
+  async reload() { if (this.saveTimer) { window.clearTimeout(this.saveTimer); this.flushOwn(); }   // a pending choice is saved before the remount starts this base's settings afresh
+    if (this.map) { this.map.destroy(); this.map = null; } await this.mount(); }
   showStale(c) { const b = this.staleBtn; if (!b) return; b.hidden = false; const t = `${c || "Some"} notes changed · rescan`; b.setAttribute("aria-label", t); b.title = t; const n = b.querySelector(".tbadge"); if (n) n.setText(String(c || "")); }
 };
 
