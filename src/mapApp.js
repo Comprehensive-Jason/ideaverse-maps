@@ -120,7 +120,7 @@ const lvSw = lv => lv === 5 ? (COVER ? "border-radius:0;" : "border-radius:3px;"
 const CIDX = new Map(); N.forEach((d, i) => { if (d.archive) return; const k_ = String(d.title).toLowerCase(); if (!CIDX.has(k_)) CIDX.set(k_, i); });
 const collOf = (i, any) => { if (!(COLLON || any) || i < 0) return []; const r_ = []; for (const c of N[i].collections || []) { const j = CIDX.get(String(c).replace(/^\[\[|\]\]$/g, "").split("/").pop().toLowerCase()); if (j != null && j !== i && !r_.includes(j)) r_.push(j); } return r_; };
 let COLLS = { i: -2, s: new Set() }; const collSet = i => { if (COLLS.i !== i) COLLS = { i, s: new Set(collOf(i, true)) }; return COLLS.s; };
-let VISV = 0, RECCK = true;   // bumps whenever what shows changes (Recent caches by it)
+let VISV = 0, RECCK = true, NARW = null;   // VISV bumps whenever what shows changes (Recent caches by it); NARW: what was open before a desktop pane went narrow, null while it's wide (fork; see narrowSync)
 const emoBuild = () => { const has = Object.keys(EMOF).length > 0;
   EMOI = N.map(d => { const m0 = LEAD_EMO.exec(String(d.title || "")); if (m0) return m0[1];   /* an emoji leading the file name wins (0.9.102) */ if (has) { let q = d.path; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); if (EMOF[q]) return EMOF[q]; } } return EMO ? EMO.get(d.path) : undefined; }); };
 emoBuild();
@@ -1200,7 +1200,7 @@ function morph(animate, cam){
   RAF(step);
 }
 let camBusy = 0;
-function setView(v){ if (v === "posters" || v === "people") v = "builder"; if (v === "cockpit" && view !== "cockpit") RECCK = true;   /* Recents arrives open in the Starship now that it shares the HUD (0.8.292) */ win.setTimeout(() => { ckView(); if (typeof sfSwSync === "function") sfSwSync(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } if (typeof syncFZ === "function") syncFZ(); if (typeof syncArBtn === "function") syncArBtn(); if (EDS) { void openMain(sel); syncOrbs(); } }, 0);
+function setView(v){ if (v === "posters" || v === "people") v = "builder"; if (v === "cockpit" && view !== "cockpit") RECCK = !NARW;   /* Recents arrives open in the Starship now that it shares the HUD (0.8.292) */ win.setTimeout(() => { ckView(); if (typeof sfSwSync === "function") sfSwSync(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } if (typeof syncFZ === "function") syncFZ(); if (typeof syncArBtn === "function") syncArBtn(); if (EDS) { void openMain(sel); syncOrbs(); } }, 0);
   if (v === view) return;
   if (view === "chord") { chPin = -1; chArc = -1; tip.hidden = true; tip.classList.remove("arc"); }
   if (senseT != null && !((v === "cockpit" && view === "stars") || (v === "stars" && view === "cockpit"))) { senseStop(); unfreeze(false); senseT = null; POP.fill(0); popEnd = 0; $("#tldate").textContent = "All time"; }   /* Ship ⇄ Chart keeps the Timelapse going (0.8.348) */
@@ -3354,7 +3354,7 @@ function ckDraw(){ const c_ = CK.cv, g = CK.g, r = CK.el.getBoundingClientRect()
   const merged = (() => { const all = [...new Set([...CK.inL, ...CK.outL])], upS2 = new Set(CK.upL || []), rs = CK.relS || new Map(); return all.sort((a, b) => (upS2.has(b) ? 1 : 0) - (upS2.has(a) ? 1 : 0) || (rs.get(b) || 0) - (rs.get(a) || 0) || N[b].score - N[a].score); })();
   CK.sideLists = merged ? [null, merged] : [CK.inL, CK.outL]; CK.merged = merged;
   hudTab(HUDCOL ? merged.length : 0);
-  if (!HUDCOL && isPhone()) for (const [s, list0, lab] of merged ? [[1, merged, "LINKS"]] : [[-1, CK.inL, "IN"], [1, CK.outL, "OUT"]]) { const n_ = list0.length; if (!n_) continue; const shortV = VH < 520, maxR = shortV ? Math.max(3, Math.floor((VH - 70) / 12)) : Math.max(12, Math.floor((VH - (W < 700 ? 250 : 300)) / (W < 700 ? 12 : 13)))   /* a short view (a phone on its side) keeps names 12 px apart and shows fewer (0.8.142) */   /* clear of the scopes and overview map below */, cap = n_ <= maxR ? n_ : maxR - 1, sk = s < 0 ? 0 : 1; CK.sideCap[sk] = cap; const off = Math.round(CK.sOff[sk] = Math.max(0, Math.min(n_ - cap, CK.sOff[sk] || 0))), list = list0.slice(off, off + cap), below = n_ - off - cap, rows = cap + (n_ > cap ? 1 : 0),   /* scrolls (0.8.115): wheel over the names, or click the last line */ Rx = W * .5, Ry = VH * (.62 + .9 * Math.min(1, Math.max(0, (rows - 14) / 26))), lh = shortV ? 12 : Math.min(W < 700 ? 13 : 15.5, (VH - 90) / (rows + 1));   /* a busy note's list curves less, so more names fit (0.8.139) */
+  if (!HUDCOL && hudPhone()) for (const [s, list0, lab] of merged ? [[1, merged, "LINKS"]] : [[-1, CK.inL, "IN"], [1, CK.outL, "OUT"]]) { const n_ = list0.length; if (!n_) continue; const shortV = VH < 520, maxR = shortV ? Math.max(3, Math.floor((VH - 70) / 12)) : Math.max(12, Math.floor((VH - (W < 700 ? 250 : 300)) / (W < 700 ? 12 : 13)))   /* a short view (a phone on its side) keeps names 12 px apart and shows fewer (0.8.142) */   /* clear of the scopes and overview map below */, cap = n_ <= maxR ? n_ : maxR - 1, sk = s < 0 ? 0 : 1; CK.sideCap[sk] = cap; const off = Math.round(CK.sOff[sk] = Math.max(0, Math.min(n_ - cap, CK.sOff[sk] || 0))), list = list0.slice(off, off + cap), below = n_ - off - cap, rows = cap + (n_ > cap ? 1 : 0),   /* scrolls (0.8.115): wheel over the names, or click the last line */ Rx = W * .5, Ry = VH * (.62 + .9 * Math.min(1, Math.max(0, (rows - 14) / 26))), lh = shortV ? 12 : Math.min(W < 700 ? 13 : 15.5, (VH - 90) / (rows + 1));   /* a busy note's list curves less, so more names fit (0.8.139) */
     const dim = CK.only && CK.only !== (s < 0 ? "in" : "out"); g.save(); g.font = `500 ${W < 700 ? 9.5 : 11}px ${font}`; g.textBaseline = "middle";
     const at = r => { const y = cy + (r - (rows - 1) / 2) * lh, u = (y - cy) / Ry; return [W / 2 + s * Rx * Math.sqrt(Math.max(0, 1 - u * u)) - s * 34, y, Math.asin(Math.max(-1, Math.min(1, u))) * .3]; };
     /* hover: the name under the pointer eases in toward the middle and grows, its neighbours make way, and a tether runs to its panel */
@@ -3377,7 +3377,7 @@ function ckDraw(){ const c_ = CK.cv, g = CK.g, r = CK.el.getBoundingClientRect()
           g.beginPath(); g.moveTo(x + (s < 0 ? tw * (1 + .204 * tv) : -tw * (1 + .204 * tv)), ym); g.lineTo(it.sx + (s < 0 ? -it.sw / 2 : it.sw / 2), it.sy); g.stroke(); g.restore(); } } }
     const [hx, hy] = at(-1.3); { const hw = 210; CK.side.push([s < 0 ? hx : hx - hw, hy - 9, hw, 18, -20]); } g.globalAlpha = dim ? .25 : .55; g.font = `600 9.5px ${font}`; g.fillStyle = "#7dffb0"; g.textAlign = s < 0 ? "left" : "right"; g.fillText((n_ > cap ? `${lab} · ${off + 1}–${off + cap} of ${n_}` : `${lab} · ${n_}`) + "  ›", hx + (s < 0 ? 4 : -4), hy); CK.sideCol[sk] = n_ > cap ? [Math.min(hx, at(rows - 1)[0]) - 200 * (s > 0 ? 1 : 0), hy - 10, 240, at(rows - 1)[1] - hy + 20] : null; g.restore(); }
   /* on a computer the list lives in the Links panel (0.8.289): star names keep clear of it, and a hovered row gets the tether to its panel, as the canvas list did */
-  if (!isPhone()) { if (LKEL && !LKEL.hidden) { const q = LKEL.getBoundingClientRect(); CK.side.push([q.left - r.left, q.top - r.top, q.width, q.height, -2]); }
+  if (!hudPhone()) { if (LKEL && !LKEL.hidden) { const q = LKEL.getBoundingClientRect(); CK.side.push([q.left - r.left, q.top - r.top, q.width, q.height, -2]); }
     if (CK.hovS >= 0 && CK.hovEl && CK.hovEl.isConnected) { const q = CK.hovEl.getBoundingClientRect(), x0 = q.left - r.left, y0 = q.top - r.top + q.height / 2; CK.side.unshift([x0, y0 - q.height / 2, q.width, q.height, CK.hovS]);
       const it = CK.items.find(o => o.i === CK.hovS); if (it && it.zc > 8 && it.sw > 0) { g.save(); g.globalAlpha = .55; g.strokeStyle = ckCol(N[CK.hovS].level); g.lineWidth = 1; g.setLineDash([3, 4]); g.lineDashOffset = -win.performance.now() / 40;
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(it.sx + it.sw / 2, it.sy); g.stroke(); g.restore(); } }
@@ -5604,6 +5604,7 @@ let HUDCOL = pref("iv-hudcol", false) === true, HUDPV = pref("iv-hudpv", false) 
 // the list tucks away to a tab on the right edge (0.8.145): a click on its header tucks it, the tab brings it back; the Cockpit's list too
 function hudTab(nLinks){ if (!HUDTAB) { HUDTAB = $("#main").createEl("button", { cls: "dtab hudtab", attr: { type: "button", "aria-label": "Show the links", title: "Show the links" } }); HUDTAB.hidden = true;
     HUDTAB.addEventListener("pointerdown", e => e.stopPropagation()); HUDTAB.onclick = e => { e.stopPropagation(); hudCol(false); }; }
+  if (RECTAB && narrowSync()) win.requestAnimationFrame(() => { try { recSync(); } catch { /* not built yet */ } });
   const on_ = HUDCOL && nLinks > 0; HUDTAB.hidden = !on_; if (on_) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px" }); }   /* at the map's right edge, beside the note panel */ if (on_) { const t_ = `Links · ${nLinks}`; if (HUDTAB.textContent !== t_) HUDTAB.setText(t_);
     HUDTAB.setCssProps({ "--zmh": root.querySelector(".zoom").offsetHeight + "px", "--hth": HUDTAB.offsetHeight + "px" }); } stackTabs(); }   /* its height and the zoom buttons', so it stays above them */
 /* the right edge's tucked tabs in one stack (fork): Recents where it always sat, Links 6px under it, then the support note's tab.
@@ -5620,7 +5621,7 @@ function stackTabs(){ const M = $("#main"), et = root.querySelector(".edtab-righ
   const eT = hT + (vis_(HUDTAB) || vis_(LKEL) ? Math.min(STKH.h, hH) + 6 : 0), eH = Math.max(40, lim - eT);
   const key = [rT, hT, eT, rH, hH, eH].join(); if (key === STK) return; STK = key;
   for (const [el, t_, h_] of [[RECTAB, rT, rH], [HUDTAB, hT, hH], [et, eT, eH]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": h_ + "px" }); } }
-function hudCol(c){ HUDCOL = c; save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
+function hudCol(c){ HUDCOL = c; if (!NARW) save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
 let SHIPPV = false;   /* the Starship reads ⌘ from the hover itself: its flight keys keep the key from the map (0.9.119) */
 function hudPv(j, x, y, force){ if (j < 0 && typeof RECHV !== "undefined" && RECHV >= 0 && (CMDK || HUDPV || SHIPPV)) return;   /* a Recents row is showing its preview: the map's redraws leave it be */
   if (!(HUDPV || force) || j < 0 || !host.preview) { if (HUDPVE) HUDPVE.hidden = true; return; } const p = N[j].path;
@@ -5666,12 +5667,12 @@ function hudFollow(i){ const pI = EDS && EDS.left && EDS.left.path ? PIDX.get(ED
    the graph regroups round it, and the primary note stays where it is */
 function focusQuiet(i, force){ if (i < 0 || focus < 0 || (focus === i && !force) || !N[i] || !visNoFocus(i)) return; focus = i; computeFocus(); const prev = sel; sel = i;
   relayout(true, false, (xs, ys) => (FZC && fzOn() ? closeTarget(xs, ys, i) : visTarget(xs, ys))); sel = prev; renderFocusBar(); syncFZ(); syncOrbs(); }
-const lkOn = () => { try { if (isPhone()) return false; if (view === "cockpit") return CK.c >= 0 && (CK.merged || []).length > 0;   /* the Starship's own list, always (0.8.289) */
+const lkOn = () => { try { if (hudPhone()) return false; if (view === "cockpit") return CK.c >= 0 && (CK.merged || []).length > 0;   /* the Starship's own list, always (0.8.289) */
   const h_ = hsel(); return HUDL && h_ >= 0 && (h_ !== sel || !!vis[sel]) && hudData(h_).list.length > 0; } catch (_) { return false; } };
 /* what the Links panel lists: the picked note's links on a map, or in the Starship the note you're at (0.8.289) */
 const lkData = () => { if (view !== "cockpit") return hudData(hsel()); const lockI = (CK.items[CK.lock] || {}).i;
   return { ck: true, i: CK.c, v: (CK.merged || []).length + "/" + lockI + "/" + (CK.only || ""), list: CK.merged || [], inS: new Set(CK.inL), outS: new Set(CK.outL), upS: new Set(CK.upL || []), sc: CK.relS || new Map(), lock: lockI }; };
-function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); return; } const h_ = hsel(); if (!HUDL || h_ < 0 || (h_ === sel && !vis[sel]) || isPhone()) { hudTab(0); hudPv(-1); return; } const D_ = hudData(h_), n_ = D_.list.length; hudTab(n_); if (!n_ || HUDCOL) { hudPv(-1); return; }
+function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); return; } const h_ = hsel(); if (!HUDL || h_ < 0 || (h_ === sel && !vis[sel]) || hudPhone()) { hudTab(0); hudPv(-1); return; } const D_ = hudData(h_), n_ = D_.list.length; hudTab(n_); if (!n_ || HUDCOL) { hudPv(-1); return; }
   const c = cv.getBoundingClientRect(); if (LKEL && !LKEL.hidden) { const r = LKEL.getBoundingClientRect(); HUDBOX = [r.left - c.left, r.top - c.top, r.width, r.height]; }
   if (HUDHOV >= 0 && LKHV && LKHV.isConnected && vis[HUDHOV]) { const q = LKHV.getBoundingClientRect(); ctx.save(); ctx.globalAlpha = .6; ctx.strokeStyle = css.accent || css.ink || "#ddd"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(q.left - c.left + 2, q.top + q.height / 2 - c.top); ctx.lineTo(sx(X[HUDHOV]), sy(Y[HUDHOV])); ctx.stroke(); ctx.restore(); } }
@@ -5720,12 +5721,18 @@ function recGrip(P){ const gr = P.createDiv({ cls: "rcgrip" }); let d_ = null;
 function recPv(){ if (RECHV < 0 || !RECHVEL || !(CMDK || HUDPV || SHIPPV)) { if (!(HUDHOV >= 0) && !(CMDK && hover >= 0)) hudPv(-1); return; } const c = cv.getBoundingClientRect(), r = RECHVEL.getBoundingClientRect(), pe = (RECHVEL.closest(".ivm-recents") || RECEL).getBoundingClientRect();
   hudPv(RECHV, pe.left - c.left - 6, r.top + r.height / 2 - c.top, true); }
 /* in the Starship it's its own: always starts tucked away, and opening it there doesn't change the map's (0.8.273) */
-const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => { if (view === "cockpit") RECCK = v; else { RECOPEN = v; save("iv-recopen", v); } };
+const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => { if (view === "cockpit") RECCK = v; else { RECOPEN = v; if (!NARW) save("iv-recopen", v); } };
 /* Starfield's overview map in the bottom-right corner (the Chart's and the Ship's): its top edge in the canvas, px, or -1 while it isn't showing.
    Recents and Links end above it, so a long list never runs over it (fork) */
 const OVT = { sf: -1, ck: -1 };
 function ovSet(k, y){ y = y < 0 ? -1 : Math.round(y); if (OVT[k] === y) return; OVT[k] = y; win.requestAnimationFrame(() => { try { recSync(); } catch { /* not built yet */ } }); }
-function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); const on = RECON && !isPhone() && (view === "cockpit" || edOn()); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
+/* narrow desktop panes (fork): Recents and Links stay there as tabs, tucked until you click one, instead of going away as they do on a phone
+   (isPhone() is only the pane's width). Going narrow sets aside what was open and tucks both; going wide again brings it back. Nothing done in a narrow pane is saved */
+const deskNarrow = () => isPhone() && !doc.body.classList.contains("is-mobile"), hudPhone = () => isPhone() && !deskNarrow();
+function narrowSync(){ const nw = deskNarrow(); if (nw === !!NARW) return false;
+  if (nw) { NARW = { ro: RECOPEN, rc: RECCK, hc: HUDCOL }; RECOPEN = false; RECCK = false; HUDCOL = true; } else { RECOPEN = NARW.ro; RECCK = NARW.rc; HUDCOL = NARW.hc; NARW = null; }
+  RECKEY = ""; return true; }
+function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); narrowSync(); const on = RECON && !hudPhone() && (view === "cockpit" || edOn() || (deskNarrow() && EDITM && !!host.editCard)); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
   RECTAB.hidden = !on || recIsOpen(); slide(RECEL, !recShow, "right"); slide(LKEL, !lkShow, "right"); root.querySelector(".zoom").classList.toggle("overhud", (recShow || lkShow) && !R_ && view !== "cockpit");
