@@ -1,4 +1,4 @@
-import { PluginSettingTab, Setting, TFolder, normalizePath } from "obsidian";
+import { AbstractInputSuggest, PluginSettingTab, Setting, TFile, TFolder, normalizePath, prepareFuzzySearch, renderResults, sortSearchResults } from "obsidian";
 import { DEFAULTS, dateKeys } from "./scan.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => normalizePath(s)).filter(s => s && s !== "/");
@@ -11,6 +11,14 @@ export function detectDefaults(app) {
     homeNotes: ["Home", "Home Base", "Home Pro"].filter(h => names.has(h.toLowerCase())),
     mapFolders: folders.filter(f => f.name.toLowerCase() === "maps").map(f => f.path),
   };
+}
+
+/** The bases in the vault, offered under a text field as you type. */
+class BaseSuggest extends AbstractInputSuggest {
+  getSuggestions(q) { q = q.trim(); const paths = this.app.vault.getFiles().filter(f => f.extension === "base").map(f => f.path).sort((a, b) => a.localeCompare(b));
+    if (!q || paths.includes(q)) return paths.map(path => ({ path, match: { score: 0, matches: [] } }));   // empty, or a base already picked: offer them all
+    const find = prepareFuzzySearch(q), out = paths.map(path => ({ path, match: find(path) })).filter(x => x.match); sortSearchResults(out); return out; }
+  renderSuggestion(x, el) { renderResults(el, x.path, x.match); }
 }
 
 export class MapsSettingTab extends PluginSettingTab {
@@ -52,8 +60,12 @@ export class MapsSettingTab extends PluginSettingTab {
       .addToggle(t => t.setValue(!!s.mdLinks).onChange(async v => { s.mdLinks = v; await save(); }));
 
     new Setting(containerEl).setName("Emoji labels").setHeading();
-    new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.")
-      .addText(t => t.setPlaceholder("Atlas/Bases/Recents.base").setValue(s.emojiBase || "").onChange(async v => { s.emojiBase = v.trim(); await p.saveSettings(); }));
+    const baseSt = new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.");
+    const baseMiss = baseSt.descEl.createDiv({ cls: "ivm-miss mod-warning" }), setBase = async v => { s.emojiBase = v.trim(); checkBase(); await p.saveSettings(); };
+    const checkBase = () => baseMiss.setText(s.emojiBase && !(this.app.vault.getAbstractFileByPath(s.emojiBase) instanceof TFile) ? `Not found in this vault: ${s.emojiBase}` : "");
+    baseSt.addText(t => { t.setPlaceholder("Atlas/Bases/Recents.base").setValue(s.emojiBase || "").onChange(setBase);
+      const sg = new BaseSuggest(this.app, t.inputEl); sg.onSelect(x => { sg.setValue(x.path); sg.close(); void setBase(x.path); }); });
+    checkBase();
     new Setting(containerEl).setName("Column").setDesc("The column to read, like formula.✨ or a property name. Empty: the first column of the base's first view.")
       .addText(t => t.setPlaceholder("formula.✨").setValue(s.emojiCol || "").onChange(async v => { s.emojiCol = v.trim(); await p.saveSettings(); }));
 
