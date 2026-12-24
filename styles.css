@@ -2505,6 +2505,9 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm .mtwin.mtslide .fixrow{min-width:0;max-width:100%}
 .ivm .mtwin.mtslide .fixrow input.fixd{flex:0 1 118px;min-width:0}
 @container ivm (max-width:560px){
+/* a map's menu takes nearly the whole width, and its segmented rows sit a little tighter, so rows like Main · Space-Time · Book Cover · Planetarium keep to one line; only on a very narrow map do they wrap */
+.ivm.ivm header.tb2 #mapopts{max-width:calc(100cqw - 16px)}
+.ivm .mspop .seg > button,.ivm .tbpop .seg > button{padding:6px 7px;font-size:11px;white-space:nowrap}
 .ivm .mspop .seg,.ivm .tbpop .seg{max-width:100%;flex-wrap:wrap;border-radius:14px}
 .ivm .mspop .seg > button,.ivm .tbpop .seg > button{flex:1 1 auto}   /* wrapped, each line fills the width */
 .ivm .ckany .ckxgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
