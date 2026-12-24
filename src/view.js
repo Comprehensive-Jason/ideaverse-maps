@@ -260,7 +260,7 @@ export async function mountInto(owner, el, opts) {
       return st.viewsFolder || null; },
     // the file changing under us (a sync from another device, or an edit): hand its text over, skipping our own writes
     onSavedChange: cb => { const h = async f => { if (!(f instanceof TFile) || f.name !== SAVED_NAME) return; if (!plugin.settings.viewsFolder) { plugin.settings.viewsFolder = f.parent && f.parent.path !== "/" ? f.parent.path : "/"; await plugin.saveSettings(); }
-        if (f.path !== savedPath()) return; const t = await app.vault.read(f); if (t === plugin.lastSavedText) return; cb(t); };
+        if (f.path !== savedPath()) return; const t = await app.vault.read(f); if (t === plugin.lastSavedText || f.path !== savedPath()) return; cb(t); };   // the folder changed while it was read: not its file any more
       events.registerEvent(app.vault.on("modify", h)); events.registerEvent(app.vault.on("create", h)); },
     pickSavedFolder: async () => {
       const dir = await new Promise(res => new FolderPicker(app, res).open());

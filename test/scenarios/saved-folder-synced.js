@@ -22,6 +22,15 @@ module.exports = async ({ page, sleep }) => {
       // the file there is still coming in: left alone, then merged once it's whole
       await start(4, '{"views": [{"na'); p.settings.viewsFolder = 'New4'; await p.saveSettings('viewsFolder'); save('Just saved'); await wait(1200); const half = await raw('New4');
       out.push(['a half-synced file there is left alone', half === '{"views": [{"na', half]);
+      save('And another'); await wait(1200); const still = await raw('New4'); out.push(['and by the next save too', still === half, still]);
+      await V.adapter.write(`New4/${name}`, text(['Theirs'])); await wait(2500); await check('once it is whole, everything is merged', 4, 'And another,Just saved,Ours,Theirs');
+      // a file already read comes in again in two parts, with a save in between
+      await start(7); p.settings.viewsFolder = 'New7'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); await V.adapter.write(`New7/${name}`, '{"views": [{"na'); await wait(1200); save('Just saved'); await wait(1000);
+      await V.adapter.write(`New7/${name}`, text(['Ours', 'One', 'Theirs', 'Theirs too'])); await wait(2500); await check('a save between two parts of a synced file', 7, 'Just saved,One,Ours,Theirs,Theirs too');
+      // the old folder's file changed, and it's still being read when the folder changes
+      await start(6); const vread = V.read; V.read = async function (f) { const t = await vread.call(this, f); if (f.path.startsWith('Old6')) await wait(1000); return t; };
+      await V.adapter.write(`Old6/${name}`, text(['Ours', 'More'])); await wait(400); p.settings.viewsFolder = 'New6'; await p.saveSettings('viewsFolder'); await wait(1200); V.read = vread; save('Just saved'); await wait(1200);
+      const six = await read('New6'); out.push(["a late read of the old folder's file", six === 'Just saved,Ours,Theirs', six]);
       // no file there yet
       await start(5, null); p.settings.viewsFolder = 'New5'; await p.saveSettings('viewsFolder'); save('Just saved'); await wait(1200); const e = await read('New5'); out.push(['a folder with no views file gets one', e === 'Just saved,Ours', e]);
     } finally { V.process = proc; p.loadData = load; }

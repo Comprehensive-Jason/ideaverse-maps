@@ -7668,12 +7668,13 @@ const savedJSON = () => JSON.stringify({ about: "Saved views and recorded tours 
 function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT);
   writeT = win.setTimeout(async () => { if (await readViews()) { win.clearTimeout(writeT); void host.writeSaved(savedJSON()); } }, 300); }
 // the folder whose views file this map has read. The folder can change under an open map (Sync, or Settings), so the file there is read and merged
-// before the map first writes to it, or its views would be lost. False: don't write now (the views are in the plugin's data, and merge when the map next opens)
+// before the map first writes to it, or its views would be lost. A file that isn't whole (half-synced) counts as not read yet.
+// False: don't write now. The views are in the plugin's data, and merge once the file can be read or the map next opens
 let viewsDir = null;
 async function readViews(){ const dir = host.savedFolder(); if (dir === viewsDir) return true; if (dead || !dir) return false;
   let txt; try { txt = await host.readSaved(); } catch { return false; }
-  if (dead) return false; if (host.savedFolder() !== dir) return readViews();
-  viewsDir = dir; return loadSavedText(txt, false); }
+  if (host.savedFolder() !== dir || viewsDir === dir) return readViews();   // changed, or read by onSavedChange, meanwhile
+  if (!loadSavedText(txt, false)) return false; viewsDir = dir; return true; }
 async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
 function syncFolderBtn(){ const b = $("#vexport"), d = host.savedFolder ? host.savedFolder() : null;
@@ -8069,7 +8070,7 @@ const loadSavedText = (txt, fromSync) => { if (dead) return false;
     if (Array.isArray(o.groups)) { const have = new Set(o.groups.map(g => g.name)); vgroups = fromSync ? o.groups : o.groups.concat(vgroups.filter(g => !have.has(g.name))); save("iv-vgroups", vgroups); }
     save("iv-views", views); save("iv-tours", tours); renderViewList(); renderTourList(); syncFolderBtn(); if (nv || nt) writeSaved(); return true; } catch { return false; /* not valid JSON (or half-synced): leave both as they are */ } };
 const savedReady = host.readSaved && host.savedFolder() ? readViews() : Promise.resolve();
-if (host.onSavedChange) host.onSavedChange(txt => { const dir = host.savedFolder(); if (loadSavedText(txt, dir === viewsDir)) viewsDir = dir; });   // a folder this map hasn't read yet: merged
+if (host.onSavedChange) host.onSavedChange(txt => { const dir = host.savedFolder(); viewsDir = loadSavedText(txt, dir === viewsDir) ? dir : null; });   // a folder this map hasn't read yet: merged
 // every popover stays inside the map: when one opens, nudge it sideways if it would spill past either edge
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
