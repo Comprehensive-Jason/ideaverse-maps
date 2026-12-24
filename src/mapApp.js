@@ -7665,7 +7665,8 @@ if (!views.length && !vgroups.length && !(host.savedFolder && host.savedFolder()
 // views and tours are kept in the plugin's data and, once a folder is picked, in a plain JSON file in the vault (the file wins on load)
 let writeT = 0;
 const savedJSON = () => JSON.stringify({ about: "Saved views and recorded tours from Maps of the Ideaverse", saved: new Date().toISOString().slice(0, 10), groups: vgroups, views, tours: typeof tours !== "undefined" ? tours : [], emojis: EMOF }, null, 1);
-function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT); writeT = win.setTimeout(() => { void host.writeSaved(savedJSON()); }, 300); }
+function writeSaved(){ const dir = host.writeSaved && host.savedFolder(); if (!dir) return; win.clearTimeout(writeT);
+  writeT = win.setTimeout(() => { if (host.savedFolder() === dir) void host.writeSaved(savedJSON()); }, 300); }   // Sync brought in another folder meanwhile: its file has views this map hasn't read, and the reload that follows merges the two
 async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
 function syncFolderBtn(){ const b = $("#vexport"), d = host.savedFolder ? host.savedFolder() : null;
