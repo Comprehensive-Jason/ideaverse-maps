@@ -4660,7 +4660,8 @@ function slide(el, hide, from){ if (!el || el.hidden === hide) return;
     const sy = el.scrollTop, sx = el.scrollLeft; el.after(g); g.scrollTop = sy; g.scrollLeft = sx; el.hidden = true;
     if (el._ivGhost) el._ivGhost.remove(); el._ivGhost = g;
     const a = g.animate([{ translate: "0 0", opacity: 1 }, { translate: off, opacity: 0 }], { duration: 250, easing: "ease" });
-    a.onfinish = a.oncancel = () => { g.remove(); if (el._ivGhost === g) el._ivGhost = null; }; return; }
+    const done = () => { g.remove(); if (el._ivGhost === g) el._ivGhost = null; };
+    a.onfinish = a.oncancel = done; win.setTimeout(done, 300); return; }   // the timer too: a hidden window sends no finish event
   el.hidden = hide; if (hide || still) return;
   if (el._ivGhost) { el._ivGhost.remove(); el._ivGhost = null; }
   const off = SLIDE_OFF[typeof from === "function" ? from() : from] || SLIDE_OFF.left;
