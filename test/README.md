@@ -34,3 +34,5 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 `node test/scan-tidy.mjs` runs the scan on a few in-memory notes, without Obsidian, and checks emoji tags in the text, headings, questions, and status and due properties.
 
 `node test/status-tags.mjs` checks, without Obsidian, how Status tags fold a last level like 🟥 into the tag above it.
+
+`node test/main-folders.mjs` checks, without Obsidian, which folder group a note belongs to (Settings → Main folders) and how Filter → Folders' ticks carry over when a main folder is listed or unlisted. `test/scenarios/main-folders.js` checks the same in Obsidian, along with live moves and saved views, on `python3 test/make-para-vault.py /tmp/vaults/para 900`; `PART=1`, `2` or `3` runs a third of it.
