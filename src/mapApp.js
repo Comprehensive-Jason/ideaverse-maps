@@ -7329,6 +7329,13 @@ let ckwmSync = () => {};
   // like the legend: a click on the dock's empty space tucks it away
   dock.addEventListener("click", e => { if (!e.target.closest("button, input, select, label, a, .seg, #tourctl, #tldate")) setC(true); });
   setC(pref("iv-acol", doc.body.classList.contains("is-mobile")) === true); sync(); }   // tucked away by default on phones and tablets
+// no hover tooltip on the Animations dock, the Legend, their tabs and ×s, or the trail: their names are already on screen. Obsidian turns any aria-label into
+// a tooltip, so these labels move to aria-description (screen readers still hear them) the moment the pointer arrives. The dock's own controls keep their hints.
+{ const QUIET = '#animdock, #animdock [role="group"], #animdock .acol, #anitab, #legtab, #legclose, #trail';
+  const hush = el => { if (el.hasAttribute("title")) { if (!el.getAttribute("aria-description")) el.setAttribute("aria-description", el.getAttribute("title")); el.removeAttribute("title"); }
+    if (el.hasAttribute("aria-label")) { el.setAttribute("aria-description", el.getAttribute("aria-label")); el.removeAttribute("aria-label"); } };
+  root.querySelectorAll(QUIET).forEach(hush);
+  on(root, "pointerover", e => { for (let x = e.target instanceof Element ? e.target : null; x && x !== root; x = x.parentElement) if (x.matches(QUIET)) hush(x); }, true); }
 
 // ---------- header, legend, theme ----------
 const cnt = {};
@@ -8948,7 +8955,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       const orbitOn = () => /❚❚|■/.test(($("#dplay") || {}).textContent || "");
       const LK = {
         o: () => hit("#dplay"),
-        a: () => { const d = $("#animdock"); if (!d || d.hidden) return hit("#anitab"); const c_ = d.querySelector('button[aria-label="Tuck animations away"]'); if (c_) { c_.click(); return true; } return false; },
+        a: () => { const d = $("#animdock"); if (!d || d.hidden) return hit("#anitab"); const c_ = d.querySelector(".acol"); if (c_) { c_.click(); return true; } return false; },
         w: () => hit("#pplay"), t: () => vis_($("#timebar")) || !$("#timebar").hidden ? hit("#tlplay") : false,
         s: () => hit("#follownote"), f: () => hit("#filtbtn"), n: () => hit("#focusmode"), v: () => hit("#viewbtn"), z: () => { if (!fzOn()) return false; setFZ(!FZC); return true; } };
       ["j", "k", "l"].forEach((key, j) => LK[key] = () => { const bs = [...root.querySelectorAll("#driftseg button")].filter(vis_); const b_ = bs[j]; if (!b_) return false; b_.click(); if (!orbitOn()) hit("#dplay"); return true; });
