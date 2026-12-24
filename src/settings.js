@@ -54,7 +54,7 @@ export class MapsSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Colors").setHeading();
     new Setting(containerEl).setName("Color notes by").setDesc("On the maps that color notes (Treemap, Mosaic, Bookshelf, and Skyline), each note takes its top folder's color, or the color of the first graph view color group it matches, so the two views agree. Groups using tag: and path: searches count; notes no group matches keep their folder's color, and archived notes stay gray. Chord and Tesla stay by folder, since their arcs and wedges are folders. Changes in graph view show up here on their own.")
       .addDropdown(d => d.addOption("folder", "Folder").addOption("graph", "Graph view groups").setValue(s.colorBy === "graph" ? "graph" : "folder")
-        .onChange(async v => { s.colorBy = v; await p.saveSettings(); if (p.loadGraphGroups) await p.loadGraphGroups(); if (p.remountMaps) p.remountMaps(); }));
+        .onChange(async v => { s.colorBy = v; await p.saveSettings(); p.recolorMaps(); }));
     { const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true), st = new Setting(containerEl).setName("Folder colors")
         .setDesc("Your own color for a top folder on the maps that color notes by folder (Treemap, Mosaic, Bookshelf, Chord, Tesla). One per line, folder then color: 2 - Areas: #3f7fd0. Folders you leave out take the next color from the built-in list.");
       st.addTextArea(t => t.setPlaceholder("Projects: #d0503f\nAreas: #2f9f78").setValue((s.folderColors || []).join("\n"))

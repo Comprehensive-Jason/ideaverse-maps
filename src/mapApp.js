@@ -1443,8 +1443,10 @@ const hexHsl = (hex, dl, ds) => { const m = /^#?(..)(..)(..)$/.exec(hex || "#888
   if (d_) { s = d_/(1 - Math.abs(2*l - 1)); h = mx === r ? ((g-b)/d_ + 6) % 6 : mx === g ? (b-r)/d_ + 2 : (r-g)/d_ + 4; h *= 60; }
   return `hsl(${Math.round(h)},${Math.round(Math.max(0, Math.min(1, s + (ds || 0)))*100)}%,${Math.round(Math.max(.08, Math.min(.92, l + (dl || 0)))*100)}%)`; };
 // Color notes by → Graph view groups: a note takes the first graph view color group it matches (archived notes stay gray), else its folder's color. Chord's arcs stay by folder
-const GG = host.graphGroups ? host.graphGroups() : null, GGI = new Map();
-if (GG && GG.groups.length) for (const d of N) { const g = GG.match(d.path, d.tags); if (g >= 0) GGI.set(d, g); }
+let GG = null; const GGI = new Map();   // note → its group's index
+const groupOf = d => { const g = GG ? GG.match(d.path, d.tags) : -1; if (g >= 0) GGI.set(d, g); else GGI.delete(d); };
+const readGroups = () => { GG = host.graphGroups ? host.graphGroups() : null; N.forEach(groupOf); }; readGroups();
+if (host.onRecolor) host.onRecolor(() => { if (dead) return; readGroups(); legend(); draw(); });
 const aceHue = d => { const g = d.archive ? undefined : GGI.get(d); return g !== undefined ? GG.groups[g].hex : CH_HUE[d.archive ? "x" : d.ace] || "#545f68"; };
 function lvFill(i, x, y, r){ const lv = N[i].level; if (lv < 3) return lv === 2 ? css.l2 : css.l1; const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, GRAD[lv][0]); g.addColorStop(1, GRAD[lv][1]); return g; }
 function rectPick(x, y){ let best = -1, ba = Infinity;   // the smallest rectangle under the point
@@ -7404,11 +7406,11 @@ function legend(){
     for (const [col, name, c] of rows) { if (!c) continue; const row = box.createDiv(); row.createEl("i", { attr: { style: `background:${col}` } }); row.appendText(`${name} · ${c.toLocaleString()}`); }
     box.createDiv({ text: "Filled dots are linked notes, rings are unlinked; maps and hubs keep their level shapes.", attr: { style: "white-space:normal;opacity:.85" } }); }
   // folder colors: the maps that paint notes or arcs by top folder say which color is which folder, with the notes shown in each
-  if (["treemap", "mosaic", "shelf"].includes(view) || (view === "chord" && chordBy === "folders" && CHCAT_F.filter(c => c.ids.some(i => vis[i])).length > 1)) {   // one folder shown: Chord colors arcs by year instead
+  if (["treemap", "mosaic", "shelf"].includes(view) || (view === "skyline" && GGI.size) || (view === "chord" && chordBy === "folders" && CHCAT_F.filter(c => c.ids.some(i => vis[i])).length > 1)) {   // one folder shown: Chord colors arcs by year instead
     const byG = GGI.size > 0 && view !== "chord", gk = j => "\u0001" + j;   // Color notes by → Graph view groups: a row per group first (keys "\u0001<index>"), then the folders of the rest
-    const cnt = new Map(); for (let i = 0; i < n; i++) { if (!vis[i]) continue; const d = N[i], g = byG && !d.archive ? GGI.get(d) : undefined, k = g !== undefined ? gk(g) : d.archive ? "\u0000arch" : d.ace; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const cnt = new Map(); for (let i = 0; i < n; i++) { if (!vis[i] || (view === "skyline" && !CITY.isB.has(i))) continue; const d = N[i], g = byG && !d.archive ? GGI.get(d) : undefined, k = g !== undefined ? gk(g) : d.archive ? "\u0000arch" : d.ace; cnt.set(k, (cnt.get(k) || 0) + 1); }
     const keys = [...(byG ? GG.groups.map((_, j) => gk(j)) : []), ...FOLD, "(root)", "\u0000arch"].filter(a => cnt.get(a));
-    if (keys.length) { const box = $("#legend").createDiv({ cls: "lghi" }); box.createDiv({ text: view === "chord" ? "Colors: each arc's top folder" : (byG ? "Colors: graph view's color groups, then each other note's top folder" : "Colors: each note's top folder") + (view !== "shelf" && FCOL() ? "" : " (maps and hubs keep their level colors)"), attr: { style: "color:var(--ink);white-space:normal" } });
+    if (keys.length) { const box = $("#legend").createDiv({ cls: "lghi" }); box.createDiv({ text: view === "chord" ? "Colors: each arc's top folder" : (byG ? "Colors: graph view's color groups, then each other note's top folder" : "Colors: each note's top folder") + (view === "skyline" ? " (one count per building; roofs of maps and hubs keep their level colors)" : view !== "shelf" && FCOL() ? "" : " (maps and hubs keep their level colors)"), attr: { style: "color:var(--ink);white-space:normal" } });
       for (const a of keys) { const G = a[0] === "\u0001" ? GG.groups[+a.slice(1)] : null, row = box.createDiv();
         row.createEl("i", { attr: { style: `background:${G ? G.hex : a === "(root)" ? "#545f68" : CH_HUE[a === "\u0000arch" ? "x" : a]}` } }); row.appendText(`${G ? G.label : a === "\u0000arch" ? "Archive" : a === "(root)" ? "Vault root" : a} · ${cnt.get(a).toLocaleString()}`); } } }
   if (expOn() && EXP[view].about) { const det = $("#legend").createEl("details", { cls: "lgabout" }); det.createEl("summary", { text: "How this map works" });   // the long explanation, folded away
@@ -7528,7 +7530,7 @@ function liveMove(oldP, newP){ const i = PIDX.get(oldP); if (i == null || dead |
   PIDX.delete(oldP); PIDX.set(newP, i); if (d.title === base(oldP)) d.title = base(newP); d.path = newP;
   d.ace = newP.includes("/") ? parts[0] : "(root)"; d.sub = parts.length > 2 ? parts.slice(0, 2).join("/") : parts[0];
   if (DIRN[i]) ftAdd(DIRN[i], -1); DIRN[i] = !d.archive && FOLD.includes(d.ace) ? (newP.includes("/") ? newP.slice(0, newP.lastIndexOf("/")) : d.ace) : null; if (DIRN[i]) ftAdd(DIRN[i], 1);
-  FMC.delete(i); subCompute(); starsDirty = true; glowKey = "";
+  FMC.delete(i); groupOf(d); subCompute(); starsDirty = true; glowKey = "";
   for (const o of Object.values(EDS)) if (o.path === oldP) { o.path = newP; fillStrip(o, i); }
   for (const t of TABS) if (t.path === oldP) t.path = newP;
   relayout(true, false, () => ({ k, tx, ty }));   /* the camera holds still; the note flies */

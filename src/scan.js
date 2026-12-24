@@ -71,8 +71,9 @@ export const graphGroups = json => {
   for (const cg of json && Array.isArray(json.colorGroups) ? json.colorGroups : []) {
     const q = String(cg && cg.query || "").trim(), rgb = cg && cg.color && cg.color.rgb;
     if (!q || typeof rgb !== "number") continue;
-    const ts = q.split(/\s+OR\s+/).map(t => /^(tag|path):(?:"([^"]*)"|(\S+))$/i.exec(t.trim()));
-    if (ts.some(t => !t)) continue;
+    // term, OR, term …: a quoted value may hold anything, a bare one no quotes, brackets or leading / (a regex)
+    const ts = [], rx = /(tag|path):(?:"([^"]*)"|(?!\/)([^\s"()[\]]+))(?:\s+OR\s+(?=\S)|$)/iy; let t; while (rx.lastIndex < q.length && (t = rx.exec(q))) ts.push(t);
+    if (!t) continue;
     const parts = ts.map(t => { const kind = t[1].toLowerCase(), raw = t[2] ?? t[3]; return { kind, raw, v: (kind === "tag" ? raw.replace(/^#/, "") : raw).toLowerCase() }; });
     if (parts.some(p => !p.v)) continue;
     groups.push({ label: parts.map(p => p.kind === "tag" ? "#" + p.raw.replace(/^#/, "") : p.raw).join(" or "), hex: "#" + (rgb & 0xffffff).toString(16).padStart(6, "0") });

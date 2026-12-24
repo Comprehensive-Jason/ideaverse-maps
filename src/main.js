@@ -18,6 +18,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
 
     // extensions (0.9.147): another plugin, an expansion pack's, registers hooks here; open maps remount to pick them up. See docs/extensions.md
     this.exts = [];
+    this.graphGen = 0; this.recolor = new Set();   // Color notes by → Graph view groups: the latest read of graph.json, and each open map's recolor
     const remountMaps = () => { for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof MapView && leaf.view.map) void leaf.view.reload(); };
     this.remountMaps = remountMaps;   // also when a setting the open map reads at start changes (Status tags)
     this.api = { version: 1, register: ext => { this.exts.push(ext); remountMaps(); return () => { this.exts = this.exts.filter(e => e !== ext); remountMaps(); }; } };
@@ -62,9 +63,9 @@ export default class IdeaverseMapsPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       // graph view's color groups, for "Color notes by → Graph view groups": read now, and again when graph view saves them
       const gpath = normalizePath(this.app.vault.configDir + "/graph.json");
-      let gt = 0; this.registerEvent(this.app.vault.on("raw", path => { if (path !== gpath) return; window.clearTimeout(gt);
-        gt = window.setTimeout(() => void this.loadGraphGroups().then(changed => { if (changed && this.settings.colorBy === "graph") remountMaps(); }), 1000); }));
-      void this.loadGraphGroups().then(changed => { if (changed && this.settings.colorBy === "graph") remountMaps(); });
+      let gt = 0; this.registerEvent(this.app.vault.on("raw", path => { if (path !== gpath) return; window.clearTimeout(gt); gt = window.setTimeout(() => void this.loadGraphGroups(gpath), 1000); }));
+      this.register(() => { window.clearTimeout(gt); this.graphGen++; });
+      void this.loadGraphGroups(gpath);
       const mark = file => { if (file instanceof TFile && (file.extension === "md" || file.extension === "txt")) this.setDirty(file.path); };
       this.registerEvent(this.app.vault.on("modify", mark));
       this.registerEvent(this.app.vault.on("create", mark));
@@ -79,11 +80,15 @@ export default class IdeaverseMapsPlugin extends Plugin {
     });
   }
 
-  /** Graph view's color groups, from graph.json (none when it's missing). Resolves true when they changed. */
-  async loadGraphGroups() {
-    let json = null; try { json = JSON.parse(await this.app.vault.adapter.read(normalizePath(this.app.vault.configDir + "/graph.json"))); } catch { json = null; }
-    const g = graphGroups(json), key = JSON.stringify(g.groups), changed = key !== this.graphKey;
-    this.graphGroups = g; this.graphKey = key; return changed; }
+  /** Graph view's color groups, from graph.json: none when it's missing, the last good ones when it can't be read (half written, say). */
+  async loadGraphGroups(path) {
+    const gen = ++this.graphGen, ad = this.app.vault.adapter; let json = null;
+    try { if (await ad.exists(path)) json = JSON.parse(await ad.read(path)); } catch { return; }
+    const key = JSON.stringify(json && json.colorGroups || []); if (gen !== this.graphGen || key === this.graphKey) return;   // a newer read is on its way, or graph view saved something else
+    this.graphKey = key; this.graphGroups = graphGroups(json); this.recolorMaps(); }
+
+  /** Every open map, in a tab, a base or a note, colors its notes again (Color notes by) without a reload. */
+  recolorMaps() { for (const cb of this.recolor) cb(); }
 
   onunload() { activeDocument.body.removeClass("iv-cover"); }
 
