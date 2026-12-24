@@ -185,13 +185,12 @@ export default class IdeaverseMapsPlugin extends Plugin {
   /** Read the whole vault into the map's data (see scan.js). */
   async getGraph(onProgress) {
     if (this.graph) return this.graph;
-    const app = this.app, s = this.settings;
+    const gen = this.scanGen, app = this.app, s = this.settings;
     const files = app.vault.getFiles()
       .filter(f => f.extension === "md" || (f.extension === "txt" && s.archive && f.path.startsWith(normalizePath(s.archive) + "/")))
       .map(f => ({ path: f.path, ctime: f.stat.ctime, mtime: f.stat.mtime, size: f.stat.size, read: () => app.vault.cachedRead(f) }));
     const resolve = (link, from) => { const f = app.metadataCache.getFirstLinkpathDest(link.replace(/\.md$/i, ""), from); return f ? f.path : null; };
     const cache = await this.scanCache();
-    const gen = this.scanGen;
     const graph = await scanVault({ files, resolve, vaultName: app.vault.getName(), cache }, s, onProgress);
     if (cache.changed) void this.saveScanCache();
     if (gen !== this.scanGen) return this.getGraph(onProgress);   // settings changed while it ran (Sync): this one is out of date
