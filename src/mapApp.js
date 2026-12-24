@@ -1883,7 +1883,7 @@ EXP.treemap = {
 // Notes no map reaches are low houses on the district's edge; unlinked notes are empty lots.
 const ISO = {c: Math.cos(Math.PI/6), s: Math.sin(Math.PI/6)};
 const iso = (gx, gy, z) => [(gx - gy)*ISO.c, (gx + gy)*ISO.s - z];
-let CITY = {blds: [], districts: []};
+let CITY = {blds: [], districts: [], isB: new Set()};
 function layoutSkyline(){
   for (let i=0;i<n;i++) RW[i] = RH[i] = 0;
   const G = mapGroups(() => true), members = new Map(G.maps.map(m => [m, []]));
@@ -1914,7 +1914,8 @@ function layoutSkyline(){
     ms.forEach((i, j) => { const face = j % 2, idx = j >> 1, c = idx % cols, r = Math.floor(idx/cols), zz = B.h*(1 - (r + .7)/(rows + .4)), u = (c + .5)/cols*B.f;
       const [wx_, wy_] = face ? iso(B.gx + B.f, B.gy + u, zz) : iso(B.gx + u, B.gy + B.f, zz); EX[i] = wx_; EY[i] = wy_; }); }
   blds.sort((a, b) => (a.gx + a.gy + a.f) - (b.gx + b.gy + b.f));
-  CITY = {blds, districts: D_, isB: new Set(blds.map(B => B.m))}; expBounds(60); }
+  CITY = {blds, districts: D_, isB: new Set(blds.map(B => B.m))}; expBounds(60);
+  if (GGI.size) win.setTimeout(() => { if (!dead && view === "skyline") legend(); }, 0); }   // its legend counts buildings, and it was drawn before this layout
 dbg.__ivCam = () => [Math.round(tx), Math.round(ty), +k.toFixed(3), +csYaw.toFixed(2)];
 dbg.__ivTime = (fn) => { const t0 = performance.now(); if (fn === 'skyline') layoutSkyline(); else if (fn === 'draw') render(); return Math.round(performance.now() - t0); };
 EXP.skyline = {
