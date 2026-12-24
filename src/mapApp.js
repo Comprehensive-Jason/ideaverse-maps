@@ -5695,7 +5695,7 @@ function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); ret
    (a mini switch, on by default), its name and its age. Click a row to open it as the primary note (⌘ a new orb, Shift links it in); the panel stays open. */
 let TABCLR = pref("iv-tabclr", true) !== false; let RECFOOT = 0;   /* how far up from the map's bottom Recents and Links must end: clear of the overview map (fork) */   /* the tucked HUD tabs follow the HUD's opacity (0.8.304; a Display switch since 0.8.309) */
 let RECN = Math.max(5, Math.min(50, +pref("iv-recn", 30) || 30)), RECHV = -1, RECHVEL = null;   /* how many Recents show (Display, 5–50, 0.8.244); the row under the pointer, for ⌘ previews */
-let RECW = +pref("iv-recw", 0) || 0, RECLAY = null, RECLT = 0;   /* RECLAY: lays the rows on the curve and draws the shape; re-run live while the edge is dragged (0.8.260) */   /* Recents width, dragged at its left edge (0.8.257); 0 = as wide as its names */
+let RECW = +pref("iv-recw", 0) || 0, RECLAY = null, RECLT = 0;   /* RECLAY: lays the rows on the curve and draws the shape; re-run live while the edge is dragged (0.8.260) */   /* Recents width, dragged at its left edge (0.8.257); 0 = 300px */
 const RECEFRONT = true, RECLEFT = true; let RECAGE = pref("iv-recage", true) !== false, RECOP = (() => { const v = +pref("iv-recop", 0); return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;   /* new users start at 0% (0.8.329) */ })();   /* down to 0% (0.8.283) */   /* RECOP: Recents' background opacity, % (Display, 0.8.269) */   /* RECAGE: show how long ago each was changed (Display, 0.8.266) */   /* emoji first, titles left-aligned: the way Recents reads now (0.8.263); the switches are gone */   /* RECLEFT: titles left-aligned, so the emojis line up (still on the curve) (0.8.255) */   /* Recents: the emoji before the name and the age at the end (0.8.246) */
 let RECON = pref("iv-recent", true) !== false, RECOPEN = pref("iv-recopen", false) === true, RECEMO = pref("iv-recemo", true) !== false, RECV = 0, RECC = { v: "", list: [] }, RECEL = null, LKEL = null, RECPH = 0, RECPOS = "", RECROWS = Math.max(5, Math.min(20, +pref("iv-recrows", 10) || 10)),   /* how many Recents show above Links: 10 to start, 5 to 20 (0.8.290) */ RECTAB = null, RECKEY = "";
 const ago = ms => { const s_ = Math.max(0, (Date.now() - ms) / 1000); return s_ < 60 ? "now" : s_ < 3600 ? Math.floor(s_ / 60) + "m" : s_ < 86400 ? Math.floor(s_ / 3600) + "h" : s_ < 86400 * 30 ? Math.floor(s_ / 86400) + "d" : s_ < 86400 * 365 ? Math.floor(s_ / 86400 / 30) + "mo" : Math.floor(s_ / 86400 / 365) + "y"; };
@@ -5748,9 +5748,9 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
   RECTAB.hidden = !on || recIsOpen(); slide(RECEL, !recShow, "right"); slide(LKEL, !lkShow, "right"); root.querySelector(".zoom").classList.toggle("overhud", (recShow || lkShow) && !R_ && view !== "cockpit");
   for (const P of [RECTAB, RECEL, LKEL]) P.setCssProps({ "--hr": R_ + "px" }); root.setCssProps({ "--rcop": RECOP + "%" }); root.classList.toggle("tabclr", TABCLR);   /* the HUD tabs share the panels' opacity (0.8.304), when See-through tabs is on */
-  /* where they sit: Recents alone near the top; with Links, a little lower, out of the corner. Links always in the same slot, just under where Recents
+  /* where they sit: Recents a little below the top, in the same place and at the same width with Links or without it, so opening or tucking Links never moves it (fork). Links always in the same slot, just under where Recents
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
-  const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
+  const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = Math.max(44, Math.round(Hm * .075)), lTop = rTop + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" }); LKTOP = lTop;
   { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch { ft = 0; }
     for (const P of [RECEL, LKEL]) P.setCssProps({ "--rcfoot": ft + "px" }); RECFOOT = ft; }   /* clear of the overview map, with 10px to spare (fork) */
@@ -5759,9 +5759,10 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
-  RECEL.classList.toggle("sized", RECW > 0 || both); LKEL.classList.add("sized");   /* the same width when both show, so they share one left edge on the arc */
+  for (const P of [RECEL, LKEL]) P.classList.add("sized");   /* always the same width, so they share one left edge on the arc */
   const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight + ":" + RECFOOT; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
   const lk0 = LKEL.querySelector(".lkl"), lkNow = D_ ? D_.i : -1, lkTop = lk0 && LKI === lkNow ? lk0.scrollTop : 0; LKI = lkNow;   /* the same note's links redrawn (search opened, a group folded): the list stays scrolled where it was */
+  const rc0 = RECEL.querySelector(".rcrec"), rcTop = rc0 ? rc0.scrollTop : 0;   /* and Recents, as Links opens or tucks (fork) */
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
   let hd = null, box = null; const LH = 17.5;
   if (recShow) {
@@ -5853,6 +5854,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
     if (lct_) lct_.setText(`LINKS · ${m}/${lbox.querySelectorAll(".lkr").length}`); }
   if (lbox && lkTop) lbox.scrollTop = lkTop;
   if (recShow) recGrip(RECEL); if (lkShow) recGrip(LKEL); RECEL.setCssProps({ "--rcrows": String(RECROWS) }); if (both) recVGrip();
+  if (box && rcTop) box.scrollTop = rcTop;
   RECLAY = () => { if (recShow && hd && box) layPanel(RECEL, hd, box, LH); if (lkShow && lhd && lbox) layPanel(LKEL, lhd, lbox, LH);
     if (both && !RECEL.hidden) { const ph = RECEL.offsetHeight; if (ph && Math.abs(ph - RECPH) > 2) { RECPH = ph; win.requestAnimationFrame(() => { if (!dead) recSync(); }); } } };   /* Links' slot follows Recents' real height */
   win.requestAnimationFrame(RECLAY); }

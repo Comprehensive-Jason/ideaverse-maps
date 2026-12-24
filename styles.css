@@ -1811,7 +1811,7 @@ body.ivm-linkcolors.ivm-linkcolors .workspace [data-ivk="prop"],body.ivm-linkcol
 /* Recents beside Links (0.8.275): it rises to the top, 7 rows show and the rest scroll; Links hangs below it */
 .ivm .ivm-recents.paired{top:12px}
 .ivm .ivm-recents.paired .rcl.rcrec{max-height:calc(17.5px * 7 + 17px);flex:none;overflow-y:auto}
-.ivm .ivm-recents.paired .rcl.rcrec::-webkit-scrollbar{display:none}
+.ivm .ivm-recents .rcl::-webkit-scrollbar{display:none}   /* never a scrollbar in Recents or Links, so nothing shifts when one opens (fork) */
 .ivm .ivm-recents .rcl .rcr{flex:none}
 /* Recents rows grow a touch on hover (0.8.278, Nick) */
 /* only the grow eases: the curve's shift and tilt land at once, so a scrolled row never slides in from the straight (fork) */
@@ -1830,7 +1830,6 @@ body.ivm-linkcolors.ivm-linkcolors .workspace [data-ivk="none"] *,.ivm-card.ivm-
 
 /* Links in the Recents panel (0.8.284, Nick): a second section under Recents, the same rows and curve; either section tucks to its own tab */
 .ivm .ivm-recents .rcl.lkl{flex:1 1 auto;min-height:0;overflow-y:auto}
-.ivm .ivm-recents .rcl.lkl::-webkit-scrollbar{display:none}
 .ivm .ivm-recents .rch.lksub{margin-top:6px}
 .ivm .ivm-recents .lka{flex:none;width:12px;text-align:center;color:var(--muted);font-size:11px}
 .ivm .ivm-recents .rcn.lkc{color:var(--lc)}
