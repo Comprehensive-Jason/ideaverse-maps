@@ -18,6 +18,9 @@ const g = graphGroups({ colorGroups: [
 assert.deepEqual(g.groups.map(x => x.hex), ["#ff306c", "#8837cb", "#00eafe", "#0000ff", "#000004"]);
 assert.deepEqual(g.groups.map(x => x.label), ["#🚀Project", "#💾Input", "3 - 🗃️Zettelkasten", "Excalidraw or #draw", "This OR That"]);
 
+// the searches it can't read are listed, so Settings can name them; a group with no search or no color isn't
+assert.deepEqual(g.skipped, ["tag:#a -tag:#b", "tag:#work OR path:/^Daily/"]);
+
 // a tag matches itself and its nested tags, any case, never a longer name; the first group a note matches wins
 assert.equal(g.match("A.md", ["🚀project"]), 0);
 assert.equal(g.match("A.md", ["💾Input/Video/🟥"]), 1);
