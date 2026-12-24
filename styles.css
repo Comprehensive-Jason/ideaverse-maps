@@ -1891,8 +1891,9 @@ body:not(.is-mobile) .ivm main{--rfb0:42px}
 .ivm main .zoom,body:not(.is-mobile) .ivm main .zoom,body:not(.is-mobile) .ivm main.has-drawer .zoom{bottom:var(--rfb)}
 .ivm main .dtab.rectab{top:calc(.16*(100% + var(--trk)))}
 .ivm main .edtab-right{top:calc(.39*(100% + var(--trk)))}
-.ivm main .dtab.hudtab{top:calc(.66*(100% + var(--trk)))}
-.ivm main .dtab.rectab,.ivm main .edtab-right,.ivm main .dtab.hudtab{max-height:calc(.22*(100% + var(--trk)))}
+.ivm main .dtab.hudtab{top:min(.66*(100% + var(--trk)), 100% - var(--rfb) - var(--zmh,154px) - 56px)}   /* or just above the zoom buttons (--zmh, their height, from hudTab), if it would reach them: 8px, and half its tallest */
+.ivm main .dtab.rectab,.ivm main .edtab-right{max-height:calc(.22*(100% + var(--trk)))}
+.ivm main .dtab.hudtab{max-height:min(.22*(100% + var(--trk)), 96px)}
 @container ivm (max-width:760px){.ivm main{--lfb0:68px}   /* narrow panes keep the stack where it sat (68px) */
 .ivm #animdock{bottom:calc(14px + var(--trs));max-height:calc(100% - 28px - var(--trs))}
 .ivm div main.has-drawer .legtab.trtab:not([hidden]){display:block}}
