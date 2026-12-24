@@ -43,6 +43,6 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 
 `test/scenarios/settings-sync.js` checks, in Obsidian, that a setting changed while Sync brings the settings file in is saved along with the other device's changes, that a file that can't be read is not written over, and that the color preview follows synced main folders.
 
-`test/scenarios/saved-folder-synced.js` checks, in Obsidian, that a view saved just before another device moves the saved views folder is added to the file there, without writing over its views.
+`test/scenarios/saved-folder-synced.js` checks, in Obsidian, that when the saved views folder changes under an open map (by Sync or in Settings), the views file already there keeps its views and gets the map's.
 
 `test/scenarios/display-switches.js` flips Display's switches on each map and compares the picture: a switch the menu shows must change something, one it hides must not, and Starfield link colors must not move the map. `VIEWS=v:emergence,gotreemap` picks the maps (two or three a run keeps it near a minute), `ROWS='Edit mode|HUD opacity'` the switches. Maps that never hold still (Starfield, Star Chart, the Starship) are printed but not judged.
