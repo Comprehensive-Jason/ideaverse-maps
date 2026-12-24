@@ -355,7 +355,7 @@ export class LinksPaneView extends DeckView {
         if (has && open) draw(d, depth + 1); } };
     draw("", 0); }
   setLOpt(k, v) { this.plugin.store.set("iv-links-" + k, v); for (const l of this.app.workspace.getLeavesOfType(LINKS_TYPE)) if (l.view instanceof LinksPaneView) l.view.render(); }
-  /* a note's emoji as the map finds it (Display → Assign emojis): its deepest folder with one, else the emoji base's column */
+  /* a note's emoji as the map finds it (Settings → Colors and labels → Folder emojis): its deepest folder with one, else the emoji base's column */
   emoOf(p) { const F = this.plugin.store.get("iv-emofold") || {}; let q = p; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); if (F[q]) return F[q]; }
     if (!this.emoMap && !this.emoBusy) { this.emoBusy = true; void (async () => { try { const st = this.plugin.settings; let bp = st.emojiBase || ""; if (!bp) { const f = this.app.vault.getFiles().find(x => x.extension === "base" && x.basename.toLowerCase() === "recents"); bp = f ? f.path : ""; }
       const q_ = this.plugin.baseQ || (this.plugin.baseQ = new BaseQ(this.app)); const r = bp ? await q_.column(bp, st.emojiCol || "") : null; this.emoMap = new Map(r && r.map ? Object.entries(r.map) : []); } catch (e) { this.emoMap = new Map(); } this.render(); })(); }

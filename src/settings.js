@@ -33,7 +33,9 @@ export class MapsSettingTab extends PluginSettingTab {
   flush() { if (this.plugin.unsavedSettings) void this.plugin.saveSettings(); }
   /** Stop redrawing the color preview when graph view saves its groups. */
   unwatch() { if (this.onGroups) this.plugin.recolor.delete(this.onGroups); this.onGroups = null; }
-  hide() { this.unwatch(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
+  /** The Folder emojis field goes away: save what was typed there and stop listening to the saved views. */
+  leaveEmojis() { const off = this.offEmojis; this.offEmojis = null; if (off) off(); }
+  hide() { this.unwatch(); this.leaveEmojis(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
 
   /** Obsidian calls this each time it thinks data.json changed outside the app, and the plugin's own quick saves can look like that. Drawing the
       tab again takes the field you're typing in away, so it's done only when redraw() says the settings really changed. */
@@ -43,7 +45,7 @@ export class MapsSettingTab extends PluginSettingTab {
   /** Obsidian before 1.13: the same settings on one page, with a heading for each section. */
   display() {
     const { containerEl } = this, head = name => new Setting(containerEl).setName(name).setHeading();
-    containerEl.empty(); this.unwatch();
+    this.leaveEmojis(); containerEl.empty(); this.unwatch();
     const put = defs => { for (const d of defs) {
       if (d.type === "page") { if (!d.items.some(x => x.type === "group")) head(d.name); put(d.items); }
       else if (d.type === "group") { if (d.items.some(x => x.type !== "page")) head(d.heading); put(d.items); }
@@ -112,7 +114,7 @@ export class MapsSettingTab extends PluginSettingTab {
       group("Tags", [field("Status tags", "The last part of a nested tag that marks a status, like 🟥 or done. When Treemap, Bookshelf or Chord show nested tags, #input/video/🟥 then groups with #input/video instead of getting its own box. One per line; a # is optional.", { area: true, hint: "🟥\n🟨\n🟩", value: () => (S().statusTags || []).join("\n"),
         set: set("statusTags", v => v.split(LINES).map(x => x.trim()).filter(Boolean), remount), choices: () => has.tagEnds(), sep: LINES,
         check: () => missing(has.tags() ? (S().statusTags || []).filter(v => notIn([...statusSet([v])], has.tagEnds()).length) : []) })]),
-      group("Emoji labels", this.emojis(field, set, has, missing, warn, quiet))]);
+      group("Emoji labels", this.emojis(field, row, set, has, missing, warn, quiet))]);
 
     const sense = page("Sensemakers", "Where each kind of note leans.", this.sensemakers(row, { has, lost, missing }));
     const planet = page("PKM Planet", "Full-size images from your vault.", [
@@ -170,8 +172,8 @@ export class MapsSettingTab extends PluginSettingTab {
       set: set("folderColors", v => v.split("\n").map(x => x.trim()).filter(Boolean), () => { now.chips(); remount(); }), shown: (st, recheck) => { now.colors = recheck; return () => { now.colors = () => {}; }; } });
   }
 
-  /** Emoji labels: a base, and the column in it that holds each note's emojis. */
-  emojis(field, set, has, missing, warn, quiet) {
+  /** Emoji labels: a base, the column in it that holds each note's emojis, and emojis for whole folders. */
+  emojis(field, row, set, has, missing, warn, quiet) {
     const p = this.plugin, s = () => p.settings; let colSt = null;
     const cols = async () => { const f = s().emojiBase ? null : this.app.vault.getFiles().find(x => x.extension === "base" && x.basename.toLowerCase() === "recents"), path = s().emojiBase || (f ? f.path : "");   // the base the map will read
       return path ? await (p.baseQ || (p.baseQ = new BaseQ(this.app))).columns(path) : null; };
@@ -179,7 +181,25 @@ export class MapsSettingTab extends PluginSettingTab {
     const checkCol = async () => { const st = colSt; if (!st) return; const all = await cols(), c = s().emojiCol || ""; if (st === colSt) warn(st, all && /^(formula|file|note)\./.test(c) && !all.includes(c) ? `Not a column the maps can read in this base: ${c}` : ""); };
     return [field("Base", "A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.", { hint: "Atlas/Bases/Recents.base", value: () => s().emojiBase || "", choices: () => has.files("base"),
         set: set("emojiBase", v => v.trim(), () => { void checkCol(); }), check: () => missing(s().emojiBase && !has.isFile(s().emojiBase) ? [s().emojiBase] : []) }),
-      field("Column", "The column to read, like formula.✨ or a property name. Empty: the first column of the base's first view.", { hint: "formula.✨", value: () => s().emojiCol || "", choices: cols, set: set("emojiCol", v => v.trim(), quiet), check: st => { colSt = st; void checkCol(); return ""; }, shown: () => () => { colSt = null; } })];
+      field("Column", "The column to read, like formula.✨ or a property name. Empty: the first column of the base's first view.", { hint: "formula.✨", value: () => s().emojiCol || "", choices: cols, set: set("emojiCol", v => v.trim(), quiet), check: st => { colSt = st; void checkCol(); return ""; }, shown: () => () => { colSt = null; } }),
+      this.folderEmojis(row, has, missing, warn)];
+  }
+
+  /** Folder emojis: one per line, a folder then its emoji. They're kept with the saved views, not in the settings, so this field reads, saves and hears of changes there, as an open map does. */
+  folderEmojis(row, has, missing, warn) {
+    const saved = this.plugin.saved, now = () => saved.get().emojis, text = o => Object.keys(o).sort((a, b) => a.localeCompare(b)).map(f => `${f}: ${o[f]}`).join("\n");
+    const emoji = v => { const g = [...new Intl.Segmenter().segment(v.trim())][0], e = g ? g.segment : ""; return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e) ? e : ""; };
+    const read = v => { const all = has.folders(), map = new Map(), bad = []; for (const l of v.split("\n").map(x => x.trim()).filter(Boolean)) { const i = l.lastIndexOf(":"), f = one(l.slice(0, Math.max(i, 0))), e = emoji(l.slice(i + 1));
+      if (i > 0 && f && e) map.set(all.includes(f) ? f : all.find(x => x.toLowerCase() === f.toLowerCase()) || f, e); else bad.push(l); } return { map, bad }; };   // the map looks a folder up by its exact name
+    return row("Folder emojis", "An emoji for a folder: every note in it gets it, ahead of the base's emoji. One per line, folder then emoji, like Areas: 🌱. A subfolder's wins over its folder's, and an emoji that starts a note's name wins over both. Kept with your saved views.", st => { this.leaveEmojis(); let box, last = text(now());
+      const check = () => { const { map, bad } = read(box.getValue()), gone = notIn([...map.keys()], has.folders()); warn(st, [missing(gone), bad.length ? `Not a folder and an emoji: ${bad.join(", ")}` : ""].filter(Boolean).join(". ")); };
+      const refresh = () => { if (box.getValue() !== last) return;   // you're in the middle of typing
+        const o = now(), { map } = read(last); if (map.size !== Object.keys(o).length || [...map].some(([f, e]) => o[f] !== e)) box.setValue(last = text(o)); check(); };
+      const done = () => { const v = box.getValue(); if (v === last) return; const was = read(last).map, is = read(v).map, o = now(); last = v;   // only the lines you changed, so what came in from another device meanwhile stays
+        for (const f of was.keys()) if (!is.has(f)) delete o[f]; for (const [f, e] of is) if (was.get(f) !== e) o[f] = e; saved.put({ emojis: o }, refresh); refresh(); };
+      st.addTextArea(c => { box = c.setPlaceholder("Projects: 🚀\nAreas: 🌱").setValue(last); for (const on of ["change", "blur"]) c.inputEl.addEventListener(on, done); new FieldSuggest(this.app, c.inputEl, () => has.folders().map(f => f + ": "), () => {}, /\n/); });
+      check(); void saved.open(refresh); const off = this.offEmojis = () => { done(); saved.close(refresh); };
+      return () => { if (this.offEmojis === off) this.leaveEmojis(); }; });
   }
 
   /** Settings → Sensemakers: a row per tag or folder with a slider each way, and how strongly each kind of clue counts. An open map follows the sliders. */
