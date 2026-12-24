@@ -7657,10 +7657,15 @@ let curView = "";
 // your own groups of views, in your order; a view names its group in v.group, and one with none sits under the groups
 const put = part => { if (host.saved) host.saved.put(part, pullSaved); }, saveGroups = () => put({ groups: vgroups }), saveViews = () => put({ views }), saveTours = () => put({ tours });
 const saveEmo = o => { EMOF = o; put({ emojis: EMOF }); emoBuild(); draw(); };   // o: a new object
-/** The views changed outside this map: another map, another device, or the views file. */
-function pullSaved(){ const s = host.saved.get(), emo = JSON.stringify(s.emojis) !== JSON.stringify(EMOF); ({ views, groups: vgroups, tours } = s);
-  if (emo) { EMOF = s.emojis; emoBuild(); draw(); if (FUI.emo) FUI.emo(); } renderViewList(); renderTourList(); syncFolderBtn(); }
-async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
+/** The views changed outside this map: another map, another device, or the views file. What has the same name stays the same object,
+    so a rename, a drag or a tour under way goes on with it; the list redraws once a rename or a drag is over. */
+function pullSaved(){ const s = host.saved.get(), emo = JSON.stringify(s.emojis) !== JSON.stringify(EMOF);
+  const into = (was, now) => now.map(x => { const o = was.find(y => y.name === x.name); if (!o) return x; for (const k_ of Object.keys(o)) delete o[k_]; return Object.assign(o, x); });
+  views = into(views, s.views); vgroups = into(vgroups, s.groups); tours = into(tours, s.tours);
+  if (emo) { EMOF = s.emojis; emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
+  const a = doc.activeElement; if (VDRAG || a && a.tagName === "INPUT" && $("#vlist").contains(a)) vLate = true; else renderViewList(); renderTourList(); syncFolderBtn(); }
+const hasFolder = () => !host.savedFolder || !!host.savedFolder();
+async function ensureFolder(){ if (hasFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
 function syncFolderBtn(){ const b = $("#vexport"), d = host.savedFolder ? host.savedFolder() : null;
   if (!b.previousElementSibling || !b.previousElementSibling.classList.contains("vsavedin")) { const l = doc.createElement("span"); l.className = "vsavedin"; l.textContent = "Save the views file (.json) in"; b.before(l); }
@@ -7678,8 +7683,9 @@ function viewSummary(v){
   if (v.arch === false) bits.push("no archive");
   return bits.join(" · ");
 }
+const plain = o => JSON.parse(JSON.stringify(o));   // a copy that shares nothing with the map's own state
 function snapView(name){
-  return {name, view, mode, folders:[...folders], foldSeen: FOLDDEEP ? [...FOLD] : undefined, subsOff:[...subOff], arch:showArch, from:fromY, full:fullY, yr:[YR0, YR1], colls:[...colls], collMode, lanes, subOrder, links:showAll,
+  return plain({name, view, mode, folders:[...folders], foldSeen: FOLDDEEP ? [...FOLD] : undefined, subsOff:[...subOff], arch:showArch, from:fromY, full:fullY, yr:[YR0, YR1], colls:[...colls], collMode, lanes, subOrder, links:showAll,
     focus: focus >= 0 ? N[focus].path : null, fDir, fDepth, sel: sel >= 0 ? N[sel].path : null,
     tl: senseT != null ? {t: senseStepStart, step: senseStep} : null,   // where the time-lapse stands (null = all time)
     dome: domeOn() ? {yaw: +domeYaw.toFixed(3), pitch: +domePitch.toFixed(3)} : null,
@@ -7695,9 +7701,9 @@ function snapView(name){
     pst: view === "builder" || view === "posters" ? (P_ => ({ across: P_.across, lanes: P_.lanes, size: P_.size, height: P_.height, mosaic: !!P_.mosaic, con: !!P_.con, tl: !!P_.tl, conSel: P_.conSel, conMax: P_.conMax, rng: JSON.parse(JSON.stringify(P_.rng || {})), lhide: JSON.parse(JSON.stringify(P_.lhide || {})) }))(view === "builder" ? PSTB : PSTP) : null,
     /* the Holodeck (0.9.43): its tabs, primary and support notes, column width and sort */
     holo: holoOn() ? { tabs: TABS.map(t_ => ({ path: t_.path, pin: !!t_.pin })), p: EDS.left.path, s: !EDS.right.el.hidden ? EDS.right.path : null, tw: HOLOTW, sort: TSORT, man: [...TMAN] } : null,
-    cam: {cx: +((W/2 - tx)/k).toFixed(1), cy: +((H/2 - ty)/k).toFixed(1), k: +k.toFixed(4)}, saved: new Date().toISOString().slice(0,10)};
+    cam: {cx: +((W/2 - tx)/k).toFixed(1), cy: +((H/2 - ty)/k).toFixed(1), k: +k.toFixed(4)}, saved: new Date().toISOString().slice(0,10)});
 }
-function applySaved(v){
+function applySaved(v){ v = plain(v);   // the map goes on changing its filters; the saved view stays as it was saved
   if (typeof playing !== "undefined" && playing) setPlaying(false);
   closePops(); curView = v.name;
   if (["square", "hex", "mandala", "octa", "shells"].includes(v.geo)) { GEO = v.geo; save("iv-geo", GEO); }
@@ -7765,8 +7771,11 @@ function applySaved(v){
   renderViewList();
 }
 // Saved: like Filter's lists. Your groups fold open and shut; each view moves up or down within its group, or to another group; views in no group come last.
-let vNewGroup = false, VDRAG = null;
-function renderViewList(){
+// The lists can change under a rename, a drag or a button that is still up (Sync, another map), so each handler looks its view or group up again and does nothing if it's gone.
+let vNewGroup = false, VDRAG = null, vLate = false;   // vLate: they changed, and the list hasn't been redrawn
+const pullOut = (l, x) => { const i = l.indexOf(x); if (i < 0) return false; l.splice(i, 1); return true; };
+const swapIn = (l, a, b) => { const i = l.indexOf(a), j = l.indexOf(b); if (i < 0 || j < 0) return false; [l[i], l[j]] = [l[j], l[i]]; return true; };
+function renderViewList(){ vLate = false;
   const s_ = ($("#vq").value || "").trim().toLowerCase(), box = $("#vlist"); box.empty(); box.classList.add("blist", "vlist2");
   $("#vq").hidden = views.length < 8;
   const hit = v => !s_ || v.name.toLowerCase().includes(s_) || viewSummary(v).toLowerCase().includes(s_);
@@ -7777,58 +7786,59 @@ function renderViewList(){
   const clearDrop = () => box.querySelectorAll(".dropb,.dropa,.dropin").forEach(x => x.classList.remove("dropb", "dropa", "dropin"));
   const dragOK = e => { if (!VDRAG) return false; e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; return true; };
   const sure = (b, word, fn) => { if (b.dataset.ok) fn(); else { b.dataset.ok = 1; b.textContent = word; b.classList.add("warn"); } };
-  const row = (el, v) => { const i = views.indexOf(v), mates = views.filter(x => (x.group || "") === (v.group || "")), k_ = mates.indexOf(v);
+  const row = (el, v) => { const mates = views.filter(x => (x.group || "") === (v.group || "")), k_ = mates.indexOf(v);
     const r = el.createDiv({ cls: "vr" + (v.name === curView ? " cur" : "") });
     r.draggable = true; r.ondragstart = e => { VDRAG = { kind: "view", v }; if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", v.name); } r.classList.add("dragging"); };
-    r.ondragend = () => { VDRAG = null; r.classList.remove("dragging"); clearDrop(); };
+    r.ondragend = () => { VDRAG = null; r.classList.remove("dragging"); clearDrop(); if (vLate) renderViewList(); };
     r.ondragover = e => { if (!dragOK(e) || VDRAG.kind !== "view" || VDRAG.v === v) return; clearDrop(); const b_ = r.getBoundingClientRect(); r.classList.add(e.clientY < b_.top + b_.height/2 ? "dropb" : "dropa"); };
     r.ondragleave = () => r.classList.remove("dropb", "dropa");
     r.ondrop = e => { if (!dragOK(e) || VDRAG.kind !== "view" || VDRAG.v === v) { clearDrop(); return; } const m = VDRAG.v, after = r.classList.contains("dropa"); clearDrop();
-      views.splice(views.indexOf(m), 1); let t_ = views.indexOf(v) + (after ? 1 : 0); views.splice(t_, 0, m); if (v.group) m.group = v.group; else delete m.group; VDRAG = null; saveViews(); renderViewList(); };
+      if (!views.includes(v) || !pullOut(views, m)) { VDRAG = null; renderViewList(); return; } let t_ = views.indexOf(v) + (after ? 1 : 0); views.splice(t_, 0, m); if (v.group) m.group = v.group; else delete m.group; VDRAG = null; saveViews(); renderViewList(); };
     const go = r.createEl("button", { cls: "vgo", attr: { type: "button", "aria-description": viewSummary(v) } }); go.createEl("b", { text: v.name }); go.createSpan({ cls: "m", text: VIEW_NAME[v.view] || v.view || "" }); go.onclick = () => applySaved(views[views.indexOf(v)]);
-    const swap = d => { const o = mates[k_ + d]; if (!o) return; const a = views.indexOf(v), b_ = views.indexOf(o); [views[a], views[b_]] = [views[b_], views[a]]; saveViews(); renderViewList(); };
+    const swap = d => { const o = mates[k_ + d]; if (!o) return; if (swapIn(views, v, o)) saveViews(); renderViewList(); };
     const up = btn(r, "vup", "↑", "Move up", () => swap(-1)); up.disabled = k_ === 0; const dn = btn(r, "vdn", "↓", "Move down", () => swap(1)); dn.disabled = k_ === mates.length - 1;
     if (vgroups.length) { const sel_ = r.createEl("select", { cls: "vgsel", attr: { "aria-description": "Move to a group" } }); sel_.createEl("option", { text: "No group", value: "" });
       for (const g of vgroups) sel_.createEl("option", { text: g.name, value: g.name }); sel_.value = v.group || "";
-      sel_.onclick = e => e.stopPropagation(); sel_.onchange = () => { if (sel_.value) v.group = sel_.value; else delete v.group; const a = views.indexOf(v); views.splice(a, 1); views.push(v); saveViews(); renderViewList(); }; }
+      sel_.onclick = e => e.stopPropagation(); sel_.onchange = () => { if (pullOut(views, v)) { if (sel_.value) v.group = sel_.value; else delete v.group; views.push(v); saveViews(); } renderViewList(); }; }
     // Rename: a click on the name opens the view, so renaming has its own button; the name turns into a box in place
     btn(r, "vren", "Rename", "Rename this view", () => { const inp = doc.createElement("input"); inp.type = "text"; inp.value = v.name; inp.className = "vgren vrenin"; go.replaceWith(inp); inp.focus(); inp.select();
       let fired = false; const fin = ok => { if (fired) return; fired = true; const nm = (inp.value || "").trim();
-        if (ok && nm && nm !== v.name && !views.some(x => x !== v && x.name === nm)) { if (curView === v.name) curView = nm; v.name = nm; saveViews(); }
+        if (ok && nm && nm !== v.name && views.includes(v) && !views.some(x => x !== v && x.name === nm)) { if (curView === v.name) curView = nm; v.name = nm; saveViews(); }
         renderViewList(); };
       inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") fin(true); if (ev.key === "Escape") fin(false); }; inp.onblur = () => win.setTimeout(() => fin(true), 0);
       inp.onclick = ev => ev.stopPropagation(); inp.onpointerdown = ev => ev.stopPropagation(); });
-    btn(r, "vre", "Update", "Replace with what's on screen now", b => sure(b, "Sure?", () => { const g = v.group; views[i] = snapView(v.name); if (g) views[i].group = g; curView = v.name; saveViews(); renderViewList(); }));
-    btn(r, "vdel", "×", "Delete", b => sure(b, "Delete?", () => { views.splice(views.indexOf(v), 1); saveViews(); renderViewList(); })); };
+    btn(r, "vre", "Update", "Replace with what's on screen now", b => sure(b, "Sure?", () => { const j = views.indexOf(v), g = v.group; if (j >= 0) { views[j] = snapView(v.name); if (g) views[j].group = g; curView = v.name; saveViews(); } renderViewList(); }));
+    btn(r, "vdel", "×", "Delete", b => sure(b, "Delete?", () => { if (pullOut(views, v)) saveViews(); renderViewList(); })); };
   // a new group: a name box at the top
   if (vNewGroup) { const nr = box.createDiv({ cls: "vgnew" }); const inp = nr.createEl("input", { type: "text", attr: { placeholder: "Name the group (Daily Drivers, say)", "aria-label": "Group name" } });
     let fired = false; const done = ok => { if (fired) return; fired = true; const nm = (inp.value || "").trim(); vNewGroup = false; if (ok && nm && !vgroups.some(g => g.name === nm)) { vgroups.push({ name: nm, open: true }); saveGroups(); } renderViewList(); };
     inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); }; inp.onblur = () => win.setTimeout(() => done(true), 0); win.setTimeout(() => inp.focus(), 0); }
   let shown = 0;
   vgroups.forEach((g, gi) => { const vs = views.filter(v => v.group === g.name && hit(v)); if (s_ && !vs.length) return;
-    const det = box.createEl("details", { cls: "bqb vgrp" }); det.open = !!s_ || g.open !== false; det.ontoggle = () => { if (s_) return; g.open = det.open; saveGroups(); };
+    const det = box.createEl("details", { cls: "bqb vgrp" }); det.open = !!s_ || g.open !== false; det.ontoggle = () => { if (s_ || !det.isConnected || (g.open !== false) === det.open) return; g.open = det.open; saveGroups(); };
     const sm = det.createEl("summary"); const t = sm.createSpan({ cls: "t", text: g.name }); t.setAttribute("aria-description", "Double-click to rename");
     sm.draggable = true; sm.ondragstart = e => { VDRAG = { kind: "group", g }; if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.name); } };
-    sm.ondragend = () => { VDRAG = null; clearDrop(); };
+    sm.ondragend = () => { VDRAG = null; clearDrop(); if (vLate) renderViewList(); };
     sm.ondragover = e => { if (!dragOK(e)) return; clearDrop(); if (VDRAG.kind === "view") sm.classList.add("dropin"); else if (VDRAG.g !== g) { const b_ = sm.getBoundingClientRect(); sm.classList.add(e.clientY < b_.top + b_.height/2 ? "dropb" : "dropa"); } };
     sm.ondragleave = () => sm.classList.remove("dropb", "dropa", "dropin");
     sm.ondrop = e => { if (!dragOK(e)) return; const after = sm.classList.contains("dropa"); clearDrop();
-      if (VDRAG.kind === "view") { const m = VDRAG.v; m.group = g.name; views.splice(views.indexOf(m), 1); views.push(m); g.open = true; saveGroups(); saveViews(); }
-      else if (VDRAG.g !== g) { const m = VDRAG.g; vgroups.splice(vgroups.indexOf(m), 1); vgroups.splice(vgroups.indexOf(g) + (after ? 1 : 0), 0, m); saveGroups(); }
+      if (!vgroups.includes(g)) { VDRAG = null; renderViewList(); return; }
+      if (VDRAG.kind === "view") { const m = VDRAG.v; if (pullOut(views, m)) { m.group = g.name; views.push(m); g.open = true; put({ groups: vgroups, views }); } }
+      else if (VDRAG.g !== g && pullOut(vgroups, VDRAG.g)) { const m = VDRAG.g; vgroups.splice(vgroups.indexOf(g) + (after ? 1 : 0), 0, m); saveGroups(); }
       VDRAG = null; renderViewList(); };
     t.ondblclick = e => { e.preventDefault(); const inp = doc.createElement("input"); inp.value = g.name; inp.className = "vgren"; t.replaceWith(inp); inp.focus(); inp.select();
-      let fired = false; const fin = ok => { if (fired) return; fired = true; const nm = (inp.value || "").trim(); if (ok && nm && nm !== g.name && !vgroups.some(x => x.name === nm)) { for (const v of views) if (v.group === g.name) v.group = nm; g.name = nm; saveGroups(); saveViews(); } renderViewList(); };
+      let fired = false; const fin = ok => { if (fired) return; fired = true; const nm = (inp.value || "").trim(); if (ok && nm && nm !== g.name && vgroups.includes(g) && !vgroups.some(x => x.name === nm)) { for (const v of views) if (v.group === g.name) v.group = nm; g.name = nm; put({ groups: vgroups, views }); } renderViewList(); };
       inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") fin(true); if (ev.key === "Escape") fin(false); }; inp.onblur = () => win.setTimeout(() => fin(true), 0); inp.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); }; };
     sm.createSpan({ cls: "m", text: String(views.filter(v => v.group === g.name).length) });
-    const gu = btn(sm, "vup", "↑", "Move this group up", () => { [vgroups[gi-1], vgroups[gi]] = [vgroups[gi], vgroups[gi-1]]; saveGroups(); renderViewList(); }); gu.disabled = gi === 0;
-    const gd = btn(sm, "vdn", "↓", "Move this group down", () => { [vgroups[gi+1], vgroups[gi]] = [vgroups[gi], vgroups[gi+1]]; saveGroups(); renderViewList(); }); gd.disabled = gi === vgroups.length - 1;
-    btn(sm, "vdel", "×", "Delete this group (its views stay, with no group)", b => sure(b, "Delete?", () => { for (const v of views) if (v.group === g.name) delete v.group; vgroups.splice(gi, 1); saveGroups(); saveViews(); renderViewList(); }));
+    const up_ = vgroups[gi-1], dn_ = vgroups[gi+1], gu = btn(sm, "vup", "↑", "Move this group up", () => { if (swapIn(vgroups, g, up_)) saveGroups(); renderViewList(); }); gu.disabled = gi === 0;
+    const gd = btn(sm, "vdn", "↓", "Move this group down", () => { if (swapIn(vgroups, g, dn_)) saveGroups(); renderViewList(); }); gd.disabled = gi === vgroups.length - 1;
+    btn(sm, "vdel", "×", "Delete this group (its views stay, with no group)", b => sure(b, "Delete?", () => { if (pullOut(vgroups, g)) { for (const v of views) if (v.group === g.name) delete v.group; put({ groups: vgroups, views }); } renderViewList(); }));
     for (const v of vs) { row(det, v); shown++; }
     if (!vs.length) det.createDiv({ cls: "pn vgempty", text: "No views here yet: pick this group on a view to move it in." }); });
   const loose = views.filter(v => !v.group && hit(v));
   if (loose.length) { let el = box; if (vgroups.length) { const det = box.createEl("details", { cls: "bqb vgrp vgloose" }); det.open = !!s_ || pref("iv-vloose", true) !== false; det.ontoggle = () => { if (!s_) save("iv-vloose", det.open); }; const sm = det.createEl("summary"); sm.createSpan({ cls: "t", text: "No group" }); sm.createSpan({ cls: "m", text: String(views.filter(v => !v.group).length) }); el = det;
     sm.ondragover = e => { if (!dragOK(e) || VDRAG.kind !== "view") return; clearDrop(); sm.classList.add("dropin"); }; sm.ondragleave = () => sm.classList.remove("dropin");
-    sm.ondrop = e => { if (!dragOK(e) || VDRAG.kind !== "view") return; clearDrop(); const m = VDRAG.v; delete m.group; views.splice(views.indexOf(m), 1); views.push(m); VDRAG = null; saveViews(); renderViewList(); }; }
+    sm.ondrop = e => { if (!dragOK(e) || VDRAG.kind !== "view") return; clearDrop(); const m = VDRAG.v; VDRAG = null; if (pullOut(views, m)) { delete m.group; views.push(m); saveViews(); } renderViewList(); }; }
     for (const v of loose) { row(el, v); shown++; } }
   if (!shown && !vgroups.length) box.createEl("p", { cls: "pn", text: views.length ? "No match." : "No saved views yet. Set up the map, name it above, and Save." });
   else if (!shown && s_) box.createEl("p", { cls: "pn", text: "No match." });
@@ -7836,7 +7846,7 @@ function renderViewList(){
   const nm = ($("#vname").value || "").trim(); $("#vsave").textContent = nm && views.some(v => v.name === nm) ? "Replace" : "Save";
 }
 async function saveCurrent(){
-  if (!await ensureFolder()) return;
+  if (!hasFolder() && (!await ensureFolder() || dead)) return;   // a save with the folder known goes through at once, even if the map closes right after
   let nm = ($("#vname").value || "").trim(); if (!nm) nm = viewSummary(snapView(""));
   const v = snapView(nm), j = views.findIndex(x => x.name === nm);
   if (j >= 0) views[j] = v; else views.push(v);
@@ -8025,7 +8035,7 @@ function startTour(t, autoplay){
 function endTour(){ if (!tourRun) return; tourRun = null; if (playing) setPlaying(false); syncTour(); }
 function openTourPop(){ const p_ = $("#tourpop") || $("#viewpop"), b_ = $("#tourbtn") || $("#viewbtn"); closePops("#" + p_.id); closeColl(); p_.hidden = false; b_.setAttribute("aria-expanded", "true"); renderTourList(); }   // tours have their own button (0.7.47), left of Capture
 $("#recx").onclick = e => { e.stopPropagation(); stopRec(); };
-$("#recbtn").onclick = async () => { if (rec) { stopRec(); return; } if (await ensureFolder()) startRec(); };
+$("#recbtn").onclick = async () => { if (rec) { stopRec(); return; } if (await ensureFolder() && !dead) startRec(); };
 $("#tsavebtn").onclick = saveTour;
 $("#tname").addEventListener("keydown", e => { if (e.key === "Enter") saveTour(); });
 $("#tdiscard").onclick = () => { pendingTour = null; $("#tsave").hidden = true; };
@@ -8813,7 +8823,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     link.onclick = e => { e.stopPropagation(); pick = null; st.setText(""); render(); DI.p.classList.add("emomode"); DI.p.scrollTop = 0; };
     back.onclick = e => { e.stopPropagation(); DI.p.classList.remove("emomode"); link.scrollIntoView({ block: "nearest" }); };   /* back where you left the list (0.8.321) */
     // Copy from a base column: each folder takes the emoji most of its notes have there (half or more), unless it's the same as its folder's above
-    imp.onclick = async e => { e.stopPropagation(); st.setText("Reading the base…"); const r = host.emojis ? await host.emojis() : { err: "this needs a newer Obsidian" };
+    imp.onclick = async e => { e.stopPropagation(); st.setText("Reading the base…"); const r = host.emojis ? await host.emojis() : { err: "this needs a newer Obsidian" }; if (dead) return;
       if (r.err) { st.setText(`Couldn't read emojis: ${r.err}`); return; }
       const cnt = new Map(); for (const [p_, e_] of Object.entries(r.map)) { if (!e_) continue; let q = p_; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); const m = cnt.get(q) || new Map(); m.set(e_, (m.get(e_) || 0) + 1); cnt.set(q, m); } }
       const most = m => { let b_ = null, bn = 0, t = 0; for (const [k_, v] of m) { t += v; if (v > bn) { b_ = k_; bn = v; } } return bn * 2 >= t ? b_ : null; };
