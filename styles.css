@@ -1890,8 +1890,8 @@ body:not(.is-mobile) .ivm main{--rfb0:42px}
 .ivm.ivm-land main{--rfb:var(--rfb0)}   /* no trail there, so no room to keep for it */
 .ivm main .zoom,body:not(.is-mobile) .ivm main .zoom,body:not(.is-mobile) .ivm main.has-drawer .zoom{bottom:var(--rfb)}
 .ivm main .dtab.rectab{top:calc(.16*(100% + var(--trk)))}
-.ivm main .edtab-right{top:calc(.39*(100% + var(--trk)))}
-.ivm main .dtab.hudtab{top:min(.66*(100% + var(--trk)), 100% - var(--rfb) - var(--zmh,154px) - 8px - var(--hth,106px)/2)}   /* or just above the zoom buttons (--zmh, their height, from hudTab), if it would reach them: 8px, and half its own height (--hth) */
+.ivm main .edtab-right{top:calc(.36*(100% + var(--trk)))}   /* up a little, so Links can sit higher without touching it */
+.ivm main .dtab.hudtab{top:min(.56*(100% + var(--trk)), 100% - var(--rfb) - var(--zmh,154px) - 8px - var(--hth,106px)/2)}   /* or just above the zoom buttons (--zmh, their height, from hudTab), if it would reach them: 8px, and half its own height (--hth) */
 .ivm main .dtab.rectab,.ivm main .edtab-right,.ivm main .dtab.hudtab{max-height:calc(.22*(100% + var(--trk)))}
 /* Links and Recents tucked look like Legend's and Animations' tabs: small mono capitals, no arrow, no shadow (the tabs that carry a note's name keep theirs) */
 .ivm main .dtab.rectab,.ivm main .dtab.hudtab{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:none}
