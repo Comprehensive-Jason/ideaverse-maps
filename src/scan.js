@@ -52,6 +52,7 @@ export const DEFAULTS = {
   markEarned: false,      // draw Level 3+ notes that got there by links alone pale, so named maps stand out
   mdLinks: false,         // also count markdown links to notes ([text](Note.md)); off by default
   statusTags: [],         // last tag levels (🟥, done) that fold into the tag above them when the maps group by nested tags
+  tagEmojis: false,       // a note takes the emoji in its own tags (🗃️ for #🗃️Zettel), where no emoji was written out for it
   folderColors: [],       // "folder: #hex" lines: your own color for a top folder, or a main folder deeper in, on the folder-colored maps
   colorBy: "folder",      // "graph": notes on those maps take graph view's color group colors instead, their folder's when no group matches
   fileDates: true,        // a note with no created date and no date in its name is dated by when its file was made

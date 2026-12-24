@@ -3,7 +3,6 @@
 import { MarkdownRenderer } from "obsidian";
 
 /* an emoji leading a file name (with its variation selector, skin tone or joined parts), and the space after it */
-export const LEAD_EMO = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic}️?)*)\s*/u;
 
 /* the map's level gradients (GRAD in mapApp.js) */
 export const LVGRAD = { 5: ["#f7c948", "#e8538a"], 4: ["#8a5bd6", "#3466d6"], 3: ["#4fc3ef", "#5b2e91"] };

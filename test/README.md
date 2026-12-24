@@ -49,4 +49,4 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 
 `test/scenarios/recents-everywhere.js` checks that Display → Recents HUD works on every map: its tab shows, opens the list, a row picks its note, and the switch takes it away. `EDITM=0` turns Edit mode off, `VIEWS=emergence,gotreemap` picks the maps (about eight a run keeps it near a minute), `NARROW=1` adds a 700px pane, `SYNC=1` a row opening its note in a tab.
 
-`test/scenarios/folder-emojis.js` checks Settings → Colors and labels → Folder emojis in Obsidian: what you type reaches an open map and the views file, another device's folders aren't lost, the field sits under Base and Column with a base set or not, and Display no longer has Assign emojis. `MOB=1` for a phone.
+`node test/emoji.mjs` checks, without Obsidian, which emoji a note gets: from its name, your written list, its tags or a base. `test/scenarios/folder-emojis.js` checks the same in Obsidian through Settings → Colors and labels → Emoji labels: what you type reaches an open map, the Links pane and the views file, another device's lines aren't lost, and Display no longer has Assign emojis. `MOB=1` for a phone.

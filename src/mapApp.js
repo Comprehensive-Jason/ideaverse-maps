@@ -3,7 +3,8 @@
 import { Menu, Notice, Platform, sanitizeHTMLToDom, setIcon } from "obsidian";
 import { ACE, foldCarry, folderGroup, folderHues, folderOrder, foldStatus, groupOf as folderOf, hasTag, isTag, parseDay, statusSet } from "./scan.js";
 import { placeSense, quadAt, QUADS, readSense } from "./sense.js";
-import { LEAD_EMO, LINKHELP, LVGRAD, setCover } from "./spot.js";
+import { LINKHELP, LVGRAD, setCover } from "./spot.js";
+import { LEAD_EMO, emojiRules, noteEmoji } from "./emoji.js";
 import { MK_CLASSIC, MK_DEFAULT, mkDefs, mkRender, mkSvg, mkValid } from "./mark.js";
 
 export const VIEWS_ON = ["cockpit", "kandinsky", "arena", "compass", "emergence", "spacetime", "gravity", "stars", "sense", "chord", "quincunx", "shelf", "tree", "treemap", "skyline", "planet", "lincal", "spiral", "lifeline", "posters", "builder", "graph", "mosaic", "people", "ideaverse"];   // Space-Time, the domes and Chord are reached through ⋯ → Experimental; ARC stays in the lab
@@ -110,9 +111,8 @@ const setEmoOn = (v, on) => { EMON = { ...EMON, [ekey(v)]: !!on }; save("iv-emon
 // the maps where an emoji reads well in place of a dot (0.7.60); not where notes are boxes, tiles or books (Treemap, Mosaic, Bookshelf, Skyline), cards (Base Builder, Posters) or Corona's sphere (Chord, Corona and Tesla are one map, "chord", in three shapes)
 const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "stars", "graph", "ideaverse", "chord", "spiral", "lifeline", "tree"]);
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
-// Settings → Colors and labels → Folder emojis (Display → Assign emojis until the fork moved it): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
-// and only a note with none falls back to the base column (Settings → Colors and labels)
-const emos = o => Object.assign(Object.create(null), o);   // folder → emoji, any folder name (no prototype)
+// Settings → Colors and labels → Folder and tag emojis (Display → Assign emojis until the fork moved it): folder or #tag → emoji, kept with your saved views. noteEmoji in emoji.js says which one a note takes
+const emos = o => Object.assign(Object.create(null), o);   // any folder name (no prototype)
 let EMOF = emos(host.saved ? host.saved.get().emojis : {});
 let EMOI = null;   // note index → its emoji
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
@@ -124,11 +124,12 @@ const CIDX = new Map(); N.forEach((d, i) => { if (d.archive) return; const k_ = 
 const collOf = (i, any) => { if (!(COLLON || any) || i < 0) return []; const r_ = []; for (const c of N[i].collections || []) { const j = CIDX.get(String(c).replace(/^\[\[|\]\]$/g, "").split("/").pop().toLowerCase()); if (j != null && j !== i && !r_.includes(j)) r_.push(j); } return r_; };
 let COLLS = { i: -2, s: new Set() }; const collSet = i => { if (COLLS.i !== i) COLLS = { i, s: new Set(collOf(i, true)) }; return COLLS.s; };
 let VISV = 0, RECCK = true, NARW = null;   // VISV bumps whenever what shows changes (Recent caches by it); NARW: what was open before a desktop pane went narrow, null while it's wide (fork; see narrowSync)
-const emoBuild = () => { const has = Object.keys(EMOF).length > 0;
-  EMOI = N.map(d => { const m0 = LEAD_EMO.exec(String(d.title || "")); if (m0) return m0[1];   /* an emoji leading the file name wins (0.9.102) */ if (has) { let q = d.path; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); if (EMOF[q]) return EMOF[q]; } } return EMO ? EMO.get(d.path) : undefined; }); };
+const EMOWN = !!(host.tagEmojis && host.tagEmojis()), EMOST = statusSet(host.statusTags ? host.statusTags() : []);   // Settings → Emojis from tags, and the status levels it skips
+const emoSet = () => EMOWN || Object.keys(EMOF).length > 0;   // there are emojis without a base
+const emoBuild = () => { const by = { rules: emojiRules(EMOF), own: EMOWN, status: EMOST, base: EMO }; EMOI = N.map(d => noteEmoji(d, by) || undefined); };
 emoBuild();
-const loadEmo = async () => { if (!host.emojis) return Object.keys(EMOF).length ? "" : "Emoji labels need a newer Obsidian"; if (emoBusy) return emoBusy; emoBusy = (async () => { const r = await host.emojis(); emoBusy = null;
-  if (r.err) { EMO = null; emoBuild(); return Object.keys(EMOF).length ? "" : `Couldn't read emojis: ${r.err}`; } EMO = new Map(Object.entries(r.map)); emoBuild(); return ""; })(); return emoBusy; };
+const loadEmo = async () => { if (!host.emojis) return emoSet() ? "" : "Emoji labels need a newer Obsidian"; if (emoBusy) return emoBusy; emoBusy = (async () => { const r = await host.emojis(); emoBusy = null;
+  if (r.err) { EMO = null; emoBuild(); return emoSet() ? "" : `Couldn't read emojis: ${r.err}`; } EMO = new Map(Object.entries(r.map)); emoBuild(); return ""; })(); return emoBusy; };
 // Linear Calendar with Show emojis: a note's emoji takes the place of its dot, bigger the higher its level; notes with no emoji keep their dot
 // where emojis replace dots: Linear Calendar (its own switch) and Emergence with Space-Time (theirs, 0.7.56)
 const emoOK = () => EMOK.has(view) && !(view === "chord" && CSPH === "out") && !DOME[view];
@@ -5860,7 +5861,7 @@ function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clien
   const pa = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pa.setAttribute("d", d); sv.appendChild(pa);
   const pv = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pv.setAttribute("d", dv); pv.setAttribute("class", "rcdiv"); sv.appendChild(pv);
   hd.setCssProps({ "--rx": "0px", "--rpl": (xl(yTL) + 10).toFixed(1) + "px", "--rpr": Math.max(0, w - xrr(yTR) - 4).toFixed(1) + "px", "--rh": aT.toFixed(4) + "rad" }); }
-if (RECON && RECEMO && !EMOI) void loadEmo().then(() => { RECKEY = ""; if (!dead) recSync(); });
+if (RECON && RECEMO && !EMO) void loadEmo().then(() => { RECKEY = ""; if (!dead) recSync(); });
 /* Links' rows are buttons in the Recents panel now (0.8.284): the map's own pointer and wheel handlers for them are gone */
 // ---------- Contrails (0.8.56): a breadcrumb trail you can see, subtle ----------
 // Each jump from one note to the next draws itself along a gentle arc (a small rocket can fly it: Display → Contrails → Rocket), leaving a vapor trail: a bright thin core inside a soft
@@ -8475,7 +8476,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       RELHELP = QH.rel; const grp = (title, keys) => { fa.createDiv({ cls: "ckmh", text: title }); const grid = fa.createDiv({ cls: "ckxgrid" });
         for (const k_ of keys) { const lab = k_ === "frame" ? "Cockpit frame" : (CKX_LABELS.find(q => q[0] === k_) || [k_, k_])[1], l_ = grid.createEl("label", { cls: "mini lcemo" }), c_ = l_.createEl("input", { type: "checkbox" });
           c_.checked = k_ === "frame" ? CKFRAME : !!CKX[k_]; l_.createEl("i", { cls: "sw" }); l_.createSpan({ text: lab }); qHelp(l_, QH[k_]);
-          c_.onchange = () => { if (k_ === "frame") { CKFRAME = c_.checked; save("iv-ckframe", CKFRAME); return; } CKX = { ...CKX, [k_]: c_.checked }; save("iv-ckx", CKX); if (k_ === "turn") CKSF.ver = -1; if (k_ === "emo" && c_.checked && !EMOI) void loadEmo();
+          c_.onchange = () => { if (k_ === "frame") { CKFRAME = c_.checked; save("iv-ckframe", CKFRAME); return; } CKX = { ...CKX, [k_]: c_.checked }; save("iv-ckx", CKX); if (k_ === "turn") CKSF.ver = -1; if (k_ === "emo" && c_.checked && !EMO) void loadEmo();
             if (k_ === "plinks") { buildSADJ(c_.checked); starsDirty = true; glowKey = ""; s3dVer = -1; CKSF.ver = -1; CK.sfIn = false; relayout(false); } }; } };
       grp("HUD artifacts", ["rings", "read", "posts", "dial", "mini", "card", "rear", "mirror", "frame"]);   /* Relevance scores follows Display → HUD links now (0.8.309) */
       grp("Cosmotic elements", ["names", "gas", "gasp", "orb", "lines", "twinkle", "turn", "haze", "emo"]);
@@ -8761,7 +8762,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     const r6 = DI.p.createDiv({ cls: "eorow ctrrk tchoice" }); r6.createSpan({ cls: "eol", text: "Opacity" }); const so = r6.createEl("input", { type: "range", attr: { min: "0", max: "100", step: "1", "aria-description": "Recents panel opacity" } }); so.value = String(RECOP); const ov = r6.createSpan({ cls: "eov", text: RECOP + "%" });
     so.oninput = () => { RECOP = +so.value; ov.setText(RECOP + "%"); root.setCssProps({ "--rcop": RECOP + "%" }); for (const P of [RECEL, LKEL]) if (P) P.setCssProps({ "--rcop": RECOP + "%" }); }; so.onchange = () => save("iv-recop", RECOP); so.onclick = e => e.stopPropagation();
     const l7 = DI.p.createEl("label", { cls: "mini lcemo ctrrk" }); const c7 = l7.createEl("input", { type: "checkbox" }); c7.checked = RECEMO; l7.createEl("i", { cls: "sw" }); l7.createSpan({ text: "Emojis" }); l7.hidden = !RECON;
-    c7.onchange = () => { RECEMO = c7.checked; save("iv-recemo", RECEMO); if (RECEMO && !EMOI) void loadEmo().then(() => { RECKEY = ""; recSync(); }); RECKEY = ""; recSync(); };
+    c7.onchange = () => { RECEMO = c7.checked; save("iv-recemo", RECEMO); if (RECEMO && !EMO) void loadEmo().then(() => { RECKEY = ""; recSync(); }); RECKEY = ""; recSync(); };
     const l5 = DI.p.createEl("label", { cls: "mini lcemo ctrrk" }); const c5 = l5.createEl("input", { type: "checkbox" }); c5.checked = RECAGE; l5.createEl("i", { cls: "sw" }); l5.createSpan({ text: "Show time since modified" }); l5.hidden = !RECON;
     c5.onchange = () => { RECAGE = c5.checked; save("iv-recage", RECAGE); RECKEY = ""; recSync(); };
     cb.onchange = () => { RECON = cb.checked; save("iv-recent", RECON); r2.hidden = l5.hidden = l7.hidden = !RECON; recSync(); }; }

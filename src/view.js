@@ -224,6 +224,7 @@ export async function mountInto(owner, el, opts) {
     onSense: cb => { plugin.resense.add(cb); events.register(() => plugin.resense.delete(cb)); },
     // status tags: last tag levels (🟥, done) that nested-tag groups fold into the tag above them
     statusTags: () => plugin.settings.statusTags || [],
+    tagEmojis: () => plugin.settings.tagEmojis === true,   // a note takes the emoji in its tags
     // folder colors: "folder: #hex" lines (Settings → Folder colors)
     folderColors: () => plugin.settings.folderColors || [],
     graphGroups: () => plugin.settings.colorBy === "graph" && plugin.graphGroups ? plugin.graphGroups : null,   // Color notes by → Graph view groups

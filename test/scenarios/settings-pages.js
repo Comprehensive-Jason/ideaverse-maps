@@ -15,7 +15,7 @@ module.exports = async ({ page: main, sleep }) => {
   // the tab's own rows: its container, or the open page's (Obsidian keeps other tabs' rows elsewhere)
   const names = () => page.evaluate(() => { const c = [...document.querySelectorAll('.vertical-tab-content')].filter(e => e.getClientRects().length).pop(); return [...c.querySelectorAll('.setting-item-name')].filter(e => e.getClientRects().length && e.textContent).map(e => e.textContent); });
   const WANT = { "What's on the map": ['Leave out', 'Main folders', 'Archive folder', 'Hidden until picked', 'Big maps only', 'Date property', 'Dates from files', 'Markdown links'], 'Idea Emergence levels': ['Home notes', 'Map folders and tags', 'Map collections', 'Tell maps from busy notes', 'Level 5 seats'],
-    'Property names': ['Up', 'Related', 'Collections', 'Rank', 'Properties to plot'], 'Colors and labels': ['Colors', 'Color notes by', 'Folder colors', 'Tags', 'Status tags', 'Emoji labels', 'Base', 'Column', 'Folder emojis'],
+    'Property names': ['Up', 'Related', 'Collections', 'Rank', 'Properties to plot'], 'Colors and labels': ['Colors', 'Color notes by', 'Folder colors', 'Tags', 'Status tags', 'Emoji labels', 'Folder and tag emojis', 'Emojis from tags', 'Base', 'Column'],
     'Sensemakers': ['Where each kind of note leans', 'Add rows', "How it's written", 'Pull toward linked notes', 'Even spacing'], 'PKM Planet': ['Map image', "Creator's Continent image"] }, KEYS = Object.keys(WANT);
   const pages = await main.evaluate(() => !!app.setting.openPagePath); console.log('sub-pages:', pages, await main.title());
   await shot('main');
