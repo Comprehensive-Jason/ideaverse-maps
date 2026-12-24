@@ -166,7 +166,7 @@ export class MapsSettingTab extends PluginSettingTab {
   /** Settings → Sensemakers: a row per tag or folder with a slider each way, and how strongly each kind of clue counts. An open map follows the sliders. */
   sensemakers(containerEl, { has, lost, missing }) {
     const p = this.plugin, s = p.settings, { lean, ...strength } = readSense(s);
-    const keep = debounce(() => { void p.saveSettings(); }, 400, true), show = debounce(() => p.resenseMaps(), 60, false), changed = () => { p.settingsHeld = true; keep(); show(); };   // held: a Sync read before the save goes out keeps what you just set
+    const keep = debounce(() => { void p.saveSettings(); }, 400, true), show = debounce(() => p.resenseMaps(), 60, false), changed = key => { (p.unsavedSettings ||= new Set()).add(key); keep(); show(); };   // unsaved: a Sync read before the save goes out keeps what you just set
     const slider = (el, label, [lo, hi, step], value, set) => { const c = new SliderComponent(el).setLimits(lo, hi, step).setValue(value).setDynamicTooltip(); c.sliderEl.setAttr("aria-label", label);
       c.sliderEl.addEventListener("input", () => set(c.getValue())); c.onChange(set); return c; };   // input: while it's dragged, on every Obsidian version
 
@@ -174,7 +174,7 @@ export class MapsSettingTab extends PluginSettingTab {
     say("Give a #tag or folder a row and drag its sliders. An open Sensemakers map moves as you do; no rescan needed.");
     say("A note takes the first row that covers it, so move the more important rows up. A nested tag or folder beats the one above it. Notes no row covers go by the ACE folders, collections and maps.");
     const list = containerEl.createDiv({ cls: "ivm-leans" });
-    const store = () => { s.senseLean = lean; changed(); };
+    const store = () => { s.senseLean = lean; changed("senseLean"); };
     const draw = focus => { list.empty(); lean.forEach((r, i) => {
       const el = list.createDiv({ cls: "ivm-lean" }), top = el.createDiv({ cls: "ivm-lean-top" }), name = new TextComponent(top).setPlaceholder("#tag or Folder/path").setValue(r.on), miss = createDiv({ cls: "ivm-miss mod-warning" });
       const spot = top.createSpan({ cls: "ivm-lean-q" }), sync = () => spot.setText(leanName(r)), check = () => { const gone = r.on && (isTag(r.on) ? lost([r.on]).length : !has.folders().includes(r.on)); miss.setText(gone ? missing([r.on]) : ""); };
@@ -192,7 +192,7 @@ export class MapsSettingTab extends PluginSettingTab {
         new Notice(more ? `Added ${more} row${more === 1 ? "" : "s"}` : "No other common kinds of notes found in your tags or top folders"); if (more) { lean.splice(0, lean.length, ...next); draw(); store(); } }));
 
     const pct = v => Math.round(v * 100) + "%", strong = (name, desc, key, now, hi) => { const st = new Setting(containerEl).setName(name).setDesc(desc), val = st.controlEl.createSpan({ cls: "ivm-pct", text: pct(now) });
-      const set = v => { val.setText(pct(v / 100)); if (s[key] === v / 100) return; s[key] = v / 100; changed(); }, c = slider(st.controlEl, name, [0, hi, 5], now * 100, set);
+      const set = v => { val.setText(pct(v / 100)); if (s[key] === v / 100) return; s[key] = v / 100; changed(key); }, c = slider(st.controlEl, name, [0, hi, 5], now * 100, set);
       st.addExtraButton(b => b.setIcon("rotate-ccw").setTooltip(`Back to ${pct(SENSE_DEFAULTS[key])}`).onClick(() => { c.setValue(SENSE_DEFAULTS[key] * 100); set(SENSE_DEFAULTS[key] * 100); })); };
     strong("How it's written", "How much a note's own clues move it from its row: headings, lists and links (against your usual note), checkboxes, dates, questions, first-person writing. 0% goes by your rows alone.", "senseWriting", strength.writing, 200);
     strong("Pull toward linked notes", "How far each note is drawn toward the notes it's linked with. It gives a note with few clues of its own a place.", "sensePull", strength.pull, 100);

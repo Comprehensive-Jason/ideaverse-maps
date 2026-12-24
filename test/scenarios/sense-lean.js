@@ -35,13 +35,13 @@ module.exports = async ({ page: main, sleep }) => {
   // a slider moves the notes, and the row and the note panel say where to
   { const z = await idx('#🗃️Zettel'), was = await at('Zed two'); await slide(range(z, 0), -9); const r = (await rows())[z], now = await at('Zed two'); ok('row says Inner Guide', r[1] === -9 && r[3] === 'Inner Guide', r); ok('the note moved on the map', now.q === 'Inner Guide' && now.px < was.px - 50 && now.off < 1, [was, now]);
     await sleep(500); const d = await main.evaluate(async () => (await app.plugins.plugins['ideaverse-maps'].loadData()).settings.senseLean.find(r => r.on === '#🗃️Zettel')); ok('saved to disk', d && d.x === -9 && d.y === -5, d); await slide(range(z, 0), 6); }
-  // Sync's file read before the save goes out: what you just set stays
-  { const z = await idx('#🗃️Zettel'); await range(z, 0).evaluate(e => { e.value = -4; e.dispatchEvent(new Event('input', { bubbles: true })); });
-    const early = await main.evaluate(async () => { const p = app.plugins.plugins['ideaverse-maps'], disk = (await p.loadData()).settings.senseLean.find(r => r.on === '#🗃️Zettel').x; await p.onExternalSettingsChange(); return disk; }); await sleep(1500);
-    const d = await main.evaluate(async () => (await app.plugins.plugins['ideaverse-maps'].loadData()).settings.senseLean.find(r => r.on === '#🗃️Zettel').x); ok('a Sync read mid-change keeps the change', early === 6 && d === -4 && (await rows())[z][1] === -4, [early, d, (await rows())[z]]); await slide(range(z, 0), 6); }
   // dragging with the mouse moves the map before you let go
   { const z = await idx('#🗃️Zettel'), l = range(z, 0); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), y = b.y + b.height / 2, X = f => b.x + b.width * f; if (!mob) { await page.mouse.move(X(.8), y); await page.mouse.down(); await page.mouse.move(X(.5), y, { steps: 4 }); await page.mouse.move(X(.1), y, { steps: 4 }); await sleep(1300); const q = (await at('Zed two')).q; await page.mouse.up(); ok('the map follows while dragging', q === 'Inner Guide', q); await slide(l, 6); } }
-
+  // Sync's file read before the save goes out: what you just set stays, and so does what another device changed
+  { const z = await idx('#🗃️Zettel'); await range(z, 0).evaluate(e => { e.value = -4; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    const early = await main.evaluate(async () => { const p = app.plugins.plugins['ideaverse-maps'], load = p.loadData, d = await p.loadData(); d.settings.exclude = ['FromElsewhere']; p.loadData = async () => d; const x = d.settings.senseLean.find(r => r.on === '#🗃️Zettel').x; try { await p.onExternalSettingsChange(); } finally { p.loadData = load; } return x; }); await sleep(2500);
+    const d = await main.evaluate(async () => { const s = (await app.plugins.plugins['ideaverse-maps'].loadData()).settings; return [s.senseLean.find(r => r.on === '#🗃️Zettel').x, s.exclude]; }); ok('a Sync read mid-change keeps the change', early === 6 && d[0] === -4 && (await rows())[z][1] === -4, [early, d, (await rows())[z]]); ok('and the other device\'s change', J(d[1]) === J(['FromElsewhere']), d);
+    await slide(range(z, 0), 6); }
   }
   if (part(2)) {
   // add a row for a folder, with suggestions as you type; a name that isn't there warns

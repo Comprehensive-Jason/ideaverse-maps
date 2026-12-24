@@ -100,7 +100,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     if (!this.data.settings) this.data.settings = Object.assign({}, DEFAULTS, detectDefaults(this.app));
     return this.data.settings;
   }
-  async saveSettings() { if (this.merging) { this.settingsHeld = true; this.queueSave(); return; } this.settingsHeld = false; await this.saveData(this.data); }   // during a Sync read: saved after it, and these settings win
+  async saveSettings() { if (this.merging) { this.settingsHeld = true; this.queueSave(); return; } this.settingsHeld = false; this.unsavedSettings = null; await this.saveData(this.data); }   // during a Sync read: saved after it, and these settings win
 
   /** Sync (or anything outside Obsidian) changed data.json (Obsidian 1.5.7+). Without this the plugin kept the copy it loaded at startup
       and wrote all of it back on the next map tweak, so a device that opened first put its old settings and choices on every other device.
@@ -117,12 +117,13 @@ export default class IdeaverseMapsPlugin extends Plugin {
     const before = JSON.stringify(this.data);
     const state = Object.assign({}, saved.state || {});
     for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
+    for (const k of this.unsavedSettings || []) if (saved.settings) saved.settings[k] = this.data.settings[k];   // so does a slider's
     const newSettings = !this.settingsHeld && saved.settings && JSON.stringify(saved.settings) !== JSON.stringify(this.data.settings);
     if (newSettings) { const s = this.data.settings;
       if (s) { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, saved.settings); }   // in place: an open settings tab holds this object
       else this.data.settings = saved.settings; }
     this.data.state = state;
-    if ((this.unsaved && this.unsaved.size) || this.settingsHeld) this.queueSave();
+    if ((this.unsaved && this.unsaved.size) || this.settingsHeld || this.unsavedSettings) this.queueSave();
     if (JSON.stringify(this.data) === before) return;
     setCover(state["iv-cover"] === true);
     if (newSettings) {
@@ -148,7 +149,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
   }
   queueSave() {
     window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => { if (this.merging) { this.queueSave(); return; } this.unsaved = new Set(); this.settingsHeld = false; void this.saveData(this.data); }, 800);
+    this.saveTimer = window.setTimeout(() => { if (this.merging) { this.queueSave(); return; } this.unsaved = new Set(); this.settingsHeld = false; this.unsavedSettings = null; void this.saveData(this.data); }, 800);
   }
 
   /** A note changed since the last scan. The map offers a rescan once 5 or more have (one edit alone isn't worth a prompt). */
