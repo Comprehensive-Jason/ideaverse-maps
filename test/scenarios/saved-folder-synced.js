@@ -39,7 +39,7 @@ module.exports = async ({ page, sleep }) => {
       // half of a synced file is on disk and still being read when a waiting save comes due; what was deleted there stays deleted
       await start(9); p.settings.viewsFolder = 'New9'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200); V.read = async function (f) { const t = await vread.call(this, f); await wait(900); return t; };
       await V.adapter.write(`New9/${name}`, '{"views": [{"na'); save('Just saved'); await wait(700); const nine = await raw('New9'); out.push(['a save due while half a file is being read', nine === '{"views": [{"na', nine]);
-      await V.adapter.write(`New9/${name}`, text(['One', 'Theirs'])); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
+      await V.adapter.write(`New9/${name}`, JSON.stringify({ ...JSON.parse(text(['One', 'Theirs'])), changed: {}, deleted: { views: { Ours: Date.now() } } })); await wait(3500); V.read = vread; await check('and once it is whole, merged', 9, 'Just saved,One,Theirs');
       // folder emojis: the ones only this map has are added to the file's
       p.data.state['iv-emofold'] = { Parts: '🔧' }; await start(10, JSON.stringify({ groups: [], tours: [], views: [], emojis: { Zettelkasten: '🗃️' } })); p.settings.viewsFolder = 'New10'; await p.saveSettings('viewsFolder'); save('One'); await wait(1200);
       const ten = JSON.parse(await raw('New10')).emojis; out.push(['folder emojis are merged too', ten.Parts === '🔧' && ten.Zettelkasten === '🗃️', ten]);
@@ -48,7 +48,7 @@ module.exports = async ({ page, sleep }) => {
      }
      if (!part || part === 3) {
       const leaf = () => app.workspace.getLeavesOfType('ideaverse-maps')[0], q = s => document.querySelector('.ivm ' + s), json = async k => JSON.parse(await raw('New' + k)), to = async k => { p.settings.viewsFolder = 'New' + k; await p.saveSettings('viewsFolder'); };
-      const all = (k, o) => V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, ...o })), one = n => ({ name: n, view: 'emergence', mode: 'time' });
+      const reread = () => { p.saved.was = JSON.parse(JSON.stringify(p.saved.copy())); }, all = async (k, o) => { let old = {}; try { old = await json(k); } catch { /* half a file */ } return V.adapter.write(`New${k}/${name}`, JSON.stringify({ groups: [], tours: [], views: [], emojis: {}, changed: old.changed, deleted: old.deleted, ...o })); }, one = n => ({ name: n, view: 'emergence', mode: 'time' });
       const emoji = async () => { q('.emolink').click(); await wait(50); q('.emob').click(); await wait(50); q('.emog').click(); };
       // the map closes right after a save, and another device's change came in just before it
       await start(11); await to(11); save('One'); await wait(1200); save('Just saved'); await all(11, { views: ['Ours', 'One', 'Theirs', 'Theirs too'].map(one) }); leaf().detach(); await wait(1500);
@@ -62,12 +62,18 @@ module.exports = async ({ page, sleep }) => {
       out.push(['a group moved here while a view is added there', /^G2,G1 .*Theirs,Theirs too$/.test(g13), g13]);
       // an emoji picked while the file is still coming in, as the map opens: kept, and one removed elsewhere stays removed
       for (const [k, what, again] of [[14, 'an emoji picked while the file is still coming in', false], [15, 'and with the map closed before it is whole', true]]) {
-        for (const l of app.workspace.getLeavesOfType('ideaverse-maps')) l.detach(); p.data.state['iv-emofold'] = { Gone: '🌙' }; await put('New' + k, '{"views": [{"na'); await to(k); await p.openMap(); await wait(2500); await emoji(); await wait(600);
+        for (const l of app.workspace.getLeavesOfType('ideaverse-maps')) l.detach(); p.data.state['iv-emofold'] = { Gone: '🌙' }; delete p.data.state['iv-savedat']; reread(); await put('New' + k, '{"views": [{"na'); await to(k); await p.openMap(); await wait(2500); await emoji(); await wait(600);
         const had = Object.keys(p.data.state['iv-emofold']).filter(f => f !== 'Gone'); if (again) { leaf().detach(); await wait(300); } await all(k, { emojis: { Parts: '🔧' } }); if (again) await wait(800), await p.openMap(); await wait(3000);
-        const inFile = (await json(k)).emojis, here = p.data.state['iv-emofold'], good = o => had.length === 1 && o[had[0]] && o.Parts === '🔧' && !o.Gone; out.push([what, good(inFile) && good(here) && !p.data.state['iv-emowas'], [had, inFile, here, p.data.state['iv-emowas']]]); }
+        const inFile = (await json(k)).emojis, here = p.data.state['iv-emofold'], good = o => had.length === 1 && o[had[0]] && o.Parts === '🔧' && !o.Gone; out.push([what, good(inFile) && good(here), [had, inFile, here]]); }
       // a group only this map has
-      for (const l of app.workspace.getLeavesOfType('ideaverse-maps')) l.detach(); await wait(300); p.data.state['iv-emofold'] = {}; p.data.state['iv-views'] = []; p.data.state['iv-vgroups'] = [{ name: 'Mine', open: false }]; await put('New16', text(['Theirs'])); await to(16); await p.openMap(); await wait(3500);
+      for (const l of app.workspace.getLeavesOfType('ideaverse-maps')) l.detach(); await wait(300); delete p.data.state['iv-savedat']; p.data.state['iv-emofold'] = {}; p.data.state['iv-views'] = []; p.data.state['iv-vgroups'] = [{ name: 'Mine', open: false }]; reread(); await put('New16', text(['Theirs'])); await to(16); await p.openMap(); await wait(3500);
       const g16 = JSON.stringify((await json(16)).groups); out.push(['a collapsed group only this map has', g16 === '[{"name":"Mine","open":false}]', g16]);
+      // another device deletes that group and a view while no map is open here
+      leaf().detach(); await wait(300); const o16 = await json(16); o16.groups = []; o16.views = []; o16.deleted.groups.Mine = o16.deleted.views.Theirs = Date.now(); await V.adapter.write(`New16/${name}`, JSON.stringify(o16)); await wait(500); await p.openMap(); await wait(3500);
+      const o17 = await json(16), gone = [o17.groups, o17.views, p.data.state['iv-vgroups'], p.data.state['iv-views']]; out.push(['a group and a view deleted elsewhere stay deleted on reopening', !gone.flat().length, gone]);
+      // two maps open: what's saved in one shows in the other
+      const two = app.workspace.getLeaf('tab'); await two.setViewState({ type: 'ideaverse-maps', active: true }); await wait(2500); const [A, B] = app.workspace.getLeavesOfType('ideaverse-maps').map(l => l.view.containerEl); A.querySelector('#vname').value = 'From one'; A.querySelector('#vsave').click(); await wait(300);
+      const seen = B.querySelector('#vlist').textContent.includes('From one'); two.detach(); out.push(['a view saved in one open map shows in another', seen, seen]);
      }
     } finally { V.process = proc; V.read = vread; p.loadData = load; }
     return out; }, +process.env.PART || 0);

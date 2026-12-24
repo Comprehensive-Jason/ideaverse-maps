@@ -6,12 +6,15 @@ import { registerLinkColors } from "./linkcolor.js";
 import { registerDeck } from "./deck.js";
 import { MapsSettingTab, detectDefaults } from "./settings.js";
 import { setCover } from "./spot.js";
+import { SAVED_KEYS } from "./savedviews.js";
+import { openSavedViews } from "./savedfile.js";
 import { DEFAULTS, EXTRACT_VERSION, graphGroups, scanVault } from "./scan.js";
 
 export default class IdeaverseMapsPlugin extends Plugin {
   async onload() {
     const saved = (await this.loadData()) || {};
     this.data = { settings: saved.settings || null, state: saved.state || {} };
+    this.saved = openSavedViews(this);   // saved views, tours and folder emojis: one copy for every open map
     setCover(this.data.state["iv-cover"] === true);   // Book cover shapes, for the panes too, before any map opens (0.9.149)
     this.graph = null;          // the last scan, shared by every open map
     this.dirty = false;         // notes changed since the last scan
@@ -119,14 +122,14 @@ export default class IdeaverseMapsPlugin extends Plugin {
     if (read !== this.readGen) return;   // a newer change came in while this one was read: that read merges
     if (!saved) { window.clearTimeout(this.saveTimer); if (this.settingTab) this.settingTab.keep.cancel(); return; }   // still unreadable: what changed here stays pending and goes out with the next change, never over a file not yet read
     const before = JSON.stringify(this.data);
-    const state = Object.assign({}, saved.state || {});
-    for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
+    const state = Object.assign({}, saved.state || {}), views = this.saved.copy();
+    for (const k of this.unsaved || []) if (!SAVED_KEYS.includes(k)) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
     for (const k of this.unsavedSettings || []) if (saved.settings) saved.settings[k] = this.data.settings[k];   // so does a setting you just changed, or are still typing or dragging
     const newSettings = saved.settings && JSON.stringify(saved.settings) !== JSON.stringify(this.data.settings);
     if (newSettings) { const s = this.data.settings;
       if (s) { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, saved.settings); }   // in place: an open settings tab holds this object
       else this.data.settings = saved.settings; }
-    this.data.state = state;
+    this.data.state = state; this.saved.synced(views);   // the two copies of the saved views merge
     if ((this.unsaved && this.unsaved.size) || this.unsavedSettings) this.queueSave();
     if (JSON.stringify(this.data) === before) return;
     setCover(state["iv-cover"] === true);

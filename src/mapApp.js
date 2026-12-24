@@ -2,7 +2,6 @@
    the page's code runs inside the plugin's view, scoped to `root`, with Obsidian handling storage, events and notes. */
 import { Menu, Notice, Platform, sanitizeHTMLToDom, setIcon } from "obsidian";
 import { ACE, foldCarry, folderGroup, folderHues, folderOrder, foldStatus, groupOf as folderOf, hasTag, isTag, parseDay, statusSet } from "./scan.js";
-import { mergeSaved } from "./savedviews.js";
 import { placeSense, quadAt, QUADS, readSense } from "./sense.js";
 import { LEAD_EMO, LINKHELP, LVGRAD, setCover } from "./spot.js";
 import { MK_CLASSIC, MK_DEFAULT, mkDefs, mkRender, mkSvg, mkValid } from "./mark.js";
@@ -113,7 +112,7 @@ const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "s
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
 // Display → Assign emojis (0.7.57): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
 // and only a note with none falls back to the base column (Settings → Colors and labels)
-let EMOF = (() => { const o = pref("iv-emofold", null); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; })();
+let EMOF = host.saved ? host.saved.get().emojis : {};
 let EMOI = null;   // note index → its emoji
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
    as the editors color them; Display → Collection links. They're drawn only, never counted: scores, levels and layouts don't change */
@@ -7652,49 +7651,21 @@ if (host.onMove) host.onMove((a, b) => liveMove(a, b));
 // ---------- saved views: the whole state of the map (view, axis, filters, focus, note, camera) under a name ----------
 // Kept in this browser; "Export file" writes ideaverse-views.js, which the page also reads from its folder (file over app).
 const VIEW_NAME = {cockpit:"Starfield", kandinsky:"Kandinsky", arena:"Arena", compass:"Compass", posters:"Posters", builder:"Base Builder", graph:"Obsidian", mosaic:"Mosaic", people:"People", ideaverse:"Ideaverse", planet:"Planet", quincunx:"Geometric", shelf:"Bookshelf", tree:"Tree", treemap:"Treemap", skyline:"Skyline", lincal:"Calendar", spiral:"Spiral", lifeline:"Lifeline", emergence:"Emergence", spacetime:"Space-Time", gravity:"Gravity", stars:"Starfield", sense:"Sensemakers", arc:"ARC", chord:"Chord"};
-let views = (() => { const base = [], local = pref("iv-views", null);
-  if (!Array.isArray(local)) return base.slice(); const names = new Set(local.map(v => v.name)); return [...local, ...base.filter(v => !names.has(v.name))]; })();
+if (host.saved) host.saved.seed();
+let { views, groups: vgroups, tours } = host.saved ? host.saved.get() : { views: [], groups: [], tours: [] };
 let curView = "";
 // your own groups of views, in your order; a view names its group in v.group, and one with none sits under the groups
-let vgroups = (() => { const g = pref("iv-vgroups", []); return Array.isArray(g) ? g.filter(x => x && typeof x.name === "string") : []; })();
-const saveGroups = () => { save("iv-vgroups", vgroups); writeSaved(); };
-// a first look at Saved: someone new gets one group, Base, with two views (Emergence and its Space-Time version), so the shape is clear.
-// They live in the plugin's own data only, never written to your views file until you change something; delete them and they stay gone.
-if (!views.length && !vgroups.length && !(host.savedFolder && host.savedFolder()) && pref("iv-vseeded", false) !== true) {
-  vgroups = [{ name: "Base", open: true }]; views = [{ name: "Emergence", view: "emergence", mode: "time", group: "Base" }, { name: "Emergence · Space-Time", view: "spacetime", mode: "time", group: "Base" }];
-  save("iv-vgroups", vgroups); save("iv-views", views); save("iv-vseeded", true); }
-// views and tours are kept in the plugin's data and, once a folder is picked, in a plain JSON file in the vault (the file wins on load)
-let writeT = 0;
-const savedJSON = () => JSON.stringify({ about: "Saved views and recorded tours from Maps of the Ideaverse", saved: new Date().toISOString().slice(0, 10), groups: vgroups, views, tours: typeof tours !== "undefined" ? tours : [], emojis: EMOF }, null, 1);
-// Other devices and other open maps write the file too, and Sync can change its folder under an open map. So a write goes through only while the file
-// still holds what this map last read or wrote there (seen); if not, the two are merged first. A file that isn't whole (half-synced) is left alone:
-// the views stay in the plugin's data, and merge once it is
-let seen = null, writing = Promise.resolve();   // seen: {dir, text}, with text null for no file yet
-function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT); writeT = win.setTimeout(startWrite, 300); }
-function startWrite(){ stopWrite(); writing = writing.then(writeNow).catch(e => console.warn("Maps of the Ideaverse: couldn't write the saved views file", e)); }   // one at a time
-function stopWrite(){ win.clearTimeout(writeT); writeT = 0; }
-// a write still waiting or under way when the map closes finishes: it merges and tries again like any other, but leaves the closed map and the plugin's data alone
-async function writeNow(){
-  for (let n = 0; n < 5; n++) { const dir = host.savedFolder(), text = savedJSON(), emo = EMOF; if (!dir) return;
-    if (seen && seen.dir === dir && await host.writeSaved(text, seen.text)) { saw(dir, text, emo); return; }
-    if (!await readSaved()) return; stopWrite(); } }   // what was read is merged in: the next round writes it
-// As a map opens, the file's emojis replace the plugin's copy, except those you changed since the file last held them all: emoWas is what it held then,
-// and stays in the plugin's data (iv-emowas) until they're in the file, in case it can't be read before the map closes
-let emoWas = pref("iv-emowas", null) || EMOF;
-const saveEmo = o => { save("iv-emowas", emoWas); EMOF = o; save("iv-emofold", EMOF); writeSaved(); emoBuild(); draw(); };   // o: a new object
-/** The file in dir holds text, with these emojis. */
-function saw(dir, text, emojis){ seen = { dir, text }; const mine = !dead || pref("iv-emowas", null) === emoWas; emoWas = emojis;
-  if (mine) save("iv-emowas", JSON.stringify(emojis) === JSON.stringify(EMOF) ? undefined : emoWas); }
-/** Read the file and merge it in. False: it can't be read now. */
-async function readSaved(){ const dir = host.savedFolder(), text = dir ? await host.readSaved() : undefined;
-  if (text === undefined) return false; return host.savedFolder() === dir ? loadSavedText(text, dir) : readSaved(); }
+const put = part => { if (host.saved) host.saved.put(part, pullSaved); }, saveGroups = () => put({ groups: vgroups }), saveViews = () => put({ views }), saveTours = () => put({ tours });
+const saveEmo = o => { EMOF = o; put({ emojis: EMOF }); emoBuild(); draw(); };   // o: a new object
+/** The views changed outside this map: another map, another device, or the views file. */
+function pullSaved(){ const s = host.saved.get(), emo = JSON.stringify(s.emojis) !== JSON.stringify(EMOF); ({ views, groups: vgroups, tours } = s);
+  if (emo) { EMOF = s.emojis; emoBuild(); draw(); if (FUI.emo) FUI.emo(); } renderViewList(); renderTourList(); syncFolderBtn(); }
 async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
 function syncFolderBtn(){ const b = $("#vexport"), d = host.savedFolder ? host.savedFolder() : null;
   if (!b.previousElementSibling || !b.previousElementSibling.classList.contains("vsavedin")) { const l = doc.createElement("span"); l.className = "vsavedin"; l.textContent = "Save the views file (.json) in"; b.before(l); }
   b.textContent = d ? (d === "/" ? "Vault root" : d.split("/").pop()) : "Choose folder"; b.removeAttribute("title"); b.removeAttribute("aria-label");
   b.setAttribute("aria-description", d ? `Saved in ${d === "/" ? "the vault root" : d}; click to move` : "Pick where saved views and tours are kept"); b.classList.add("vfpill"); }
-const saveViews = () => { save("iv-views", views); writeSaved(); };
 const modeName = m => m === "time" ? "Time" : m === "ace" ? "ACE" : AXES[m] ? AXES[m].name.replace(/ \(.*\)$/, "") : m;
 function viewSummary(v){
   const bits = [VIEW_NAME[v.view] || v.view, modeName(v.mode)];
@@ -7877,7 +7848,7 @@ $("#vname").addEventListener("input", renderViewList);
 $("#vq").addEventListener("input", renderViewList);
 $("#vdone").onclick = () => closePops();
 $("#vexport").onclick = async e => { e.stopPropagation();   // pick (or move to) the folder that keeps the saved-views file
-  const d = await host.pickSavedFolder(); syncFolderBtn(); if (d) writeSaved(); };
+  const d = await host.pickSavedFolder(); syncFolderBtn(); if (d && host.saved) void host.saved.sync(); };
 POPS.push(["#viewbtn", "#viewpop", "#viewms", () => { renderViewList(); }]);
 { const t0 = $("#viewpop").querySelector(":scope > .pt"); if (t0) { const hd = doc.createElement("div"); hd.className = "vhd"; t0.before(hd); hd.appendChild(t0);
     hd.classList.add("fhd"); const fa = hd.createSpan({ cls: "facts" }); const vc = $("#vcount"); if (vc) fa.appendChild(vc);
@@ -7999,10 +7970,7 @@ dbg.__ivViews = { snap: () => snapView("t"), apply: v => applySaved(v), list: ()
 
 // ---------- recorded tours: Record, click around, Stop. Only the trail of notes is kept (plus the map you started on). ----------
 // Play steps through them with the autoplay timer (same seconds slider), or step with ‹ › (arrow keys). Stored with saved views.
-let tours = (() => { const base = [], local = pref("iv-tours", null);
-  if (!Array.isArray(local)) return base.slice(); const names = new Set(local.map(t => t.name)); return [...local, ...base.filter(t => !names.has(t.name))]; })();
 let tourRun = null, pendingTour = null;   // tourRun: {t, ids, idx}; pendingTour: a finished recording waiting for a name
-const saveTours = () => { save("iv-tours", tours); writeSaved(); };
 function syncRec(){
   { const tb = $("#tourbtn"); if (tb) { tb.classList.toggle("recording", !!rec); const t_ = rec ? `Recording a tour · ${rec.notes.length} note${rec.notes.length === 1 ? "" : "s"}` : "Tours"; tb.setAttribute("aria-label", t_); tb.title = t_; } }
   $("#recx").hidden = !rec;
@@ -8067,22 +8035,8 @@ $("#tend").onclick = endTour;
 onKey(e => { if (!tourRun || /input|textarea|select/i.test(doc.activeElement.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); $("#tnext").click(); } else if (e.key === "ArrowLeft") { e.preventDefault(); $("#tprev").click(); } });
 syncRec(); syncFolderBtn();
-// load the saved-views file if there is one (it wins over the copy in the plugin's data); write it if there isn't yet
-const loadSavedText = (text, dir) => {
-  if (text == null) { seen = { dir, text }; if (!dead && (views.length || tours.length)) writeSaved(); return true; }
-  let o, base = null; try { o = JSON.parse(text); if (seen && seen.dir === dir && seen.text) base = JSON.parse(seen.text); } catch { return false; }   // not valid JSON (or half-synced): leave both as they are
-  if (!o || typeof o !== "object") return false;
-  // the starter views a new device made for itself (group Base) never get pushed into a file that already has views
-  if (!base && Array.isArray(o.views) && o.views.length && pref("iv-vseeded", false) === true && views.length === 2 && views.every(v => v.group === "Base" && (v.name === "Emergence" || v.name === "Emergence · Space-Time")) && !o.views.some(v => v.group === "Base")) {
-    views = []; vgroups = vgroups.filter(g => g.name !== "Base"); }
-  const r = mergeSaved(base || (seen ? null : { emojis: emoWas }), { groups: vgroups, views, tours, emojis: EMOF }, o), emo = JSON.stringify(r.emojis) !== JSON.stringify(EMOF);
-  views = r.views; tours = r.tours; vgroups = r.groups; if (emo) EMOF = r.emojis; saw(dir, text, o.emojis || {});
-  if (dead) return true;   // closed: the write under way needs the merge, nothing else does
-  save("iv-vgroups", vgroups); save("iv-views", views); save("iv-tours", tours);
-  if (emo) { save("iv-emofold", EMOF); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
-  renderViewList(); renderTourList(); syncFolderBtn(); if (r.more) writeSaved(); return true; };
-const savedReady = host.readSaved && host.savedFolder() ? readSaved().catch(() => {}) : Promise.resolve();
-if (host.onSavedChange) host.onSavedChange(text => { if (!dead) loadSavedText(text, host.savedFolder()); });
+// merge with the saved-views file if there is one, or write it if there isn't yet
+const savedReady = host.saved ? host.saved.open(pullSaved, !host.embed) : Promise.resolve();
 // every popover stays inside the map: when one opens, nudge it sideways if it would spill past either edge
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
@@ -9236,7 +9190,7 @@ let scopeSig = null, baseSig = null, baseDirty = false;
 if (following) win.setTimeout(() => followPath(host.activePath && host.activePath(), true), 400);   // opened while following: start on the active note
 
 return {
-  destroy(){ dead = true; if (writeT) startWrite(); xCall("destroy"); closeEds(); for (const o of Object.values(EDS)) o.el.remove(); pvLayer.remove(); ro.disconnect(); popObs.disconnect(); popRO.disconnect(); for (const id of frames) win.cancelAnimationFrame(id); frames.clear();
+  destroy(){ dead = true; if (host.saved) host.saved.close(pullSaved); xCall("destroy"); closeEds(); for (const o of Object.values(EDS)) o.el.remove(); pvLayer.remove(); ro.disconnect(); popObs.disconnect(); popRO.disconnect(); for (const id of frames) win.cancelAnimationFrame(id); frames.clear();
     win.clearTimeout(senseTimer); win.clearTimeout(pTimer); driftStop(); tip.remove(); },
   openNote(path){ const i = PIDX.get(path); if (i != null) navTo(i); },
   // a map embedded in a note (0.8.171): show a saved view, by name or as the view itself (from a .moti file)
