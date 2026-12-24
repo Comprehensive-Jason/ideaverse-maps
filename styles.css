@@ -2516,3 +2516,29 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm.ivm .ivm-recents.hudcard .lkg{transform:none}
 .ivm.ivm .ivm-recents.hudcard .lkg:not(.lkhere){padding:6px 7px 2px;font:var(--lbl-f);letter-spacing:var(--lbl-ls)}
 .ivm.ivm .ivm-recents.hudcard .lkg.lkhere{margin:5px 7px 3px}
+
+/* phones: the toolbar in two tidy rows. The second row stays one line (Find shrinks to its glass before anything wraps), so the chevron that hides the bar ends it instead of sitting alone on a third row; Arrange ends the first row */
+.ivm.ivm.ivm[data-tbwrap="1"]:not([data-tbrwrap="1"]) header.tb2 .tbr{flex-wrap:nowrap}
+.ivm.ivm.ivm[data-tbwrap="1"]:not([data-findmini="1"]) header.tb2 .tbr .search{flex:1 1 90px;min-width:90px;max-width:none}
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .hcol{margin-left:auto}
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbl > #arrms{margin-left:auto}
+@container ivm (max-width:420px){   /* a small phone: the tools sit a little closer so they still make one row */
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr{gap:0}
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .tbb,.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .ms > .tbb{padding:6px 5px}
+}
+/* popups on a narrow map: rows that ran past the popup's edge wrap instead */
+.ivm .mtwin.mtslide{flex-wrap:wrap;row-gap:6px}
+.ivm .mtwin.mtslide .fixrow{min-width:0;max-width:100%}
+.ivm .mtwin.mtslide .fixrow input.fixd{flex:0 1 118px;min-width:0}
+@container ivm (max-width:560px){
+/* a map's menu takes nearly the whole width, and its segmented rows sit a little tighter, so rows like Main · Space-Time · Book Cover · Planetarium keep to one line; only on a very narrow map do they wrap */
+.ivm.ivm header.tb2 #mapopts{max-width:calc(100cqw - 16px)}
+.ivm .mspop .seg > button,.ivm .tbpop .seg > button{padding:6px 7px;font-size:11px;white-space:nowrap}
+.ivm .mspop .seg,.ivm .tbpop .seg{max-width:100%;flex-wrap:wrap;border-radius:14px}
+.ivm .mspop .seg > button,.ivm .tbpop .seg > button{flex:1 1 auto}   /* wrapped, each line fills the width */
+.ivm .ckany .ckxgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ivm.ivm header.tb2 #mapopts .mini{white-space:normal}
+.ivm.ivm header.tb2 #mapopts .sfmenu .chxbox{width:auto;max-width:100%}
+.ivm .ckany .ckkey{white-space:normal}
+.ivm .ckany .ckkey kbd{flex:none}
+}
