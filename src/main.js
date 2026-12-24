@@ -93,7 +93,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     catch (e) { console.warn("Maps of the Ideaverse: couldn't read the synced settings", e); }
     finally { this.merging--; }
     if (read !== this.readGen) return;   // a newer change came in while this one was read: that read merges
-    if (!saved) { if (this.unsaved && this.unsaved.size) this.queueSave(); return; }
+    if (!saved) return;   // still unreadable: choices made here stay pending and go out with the next one, never over a file not yet read
     const before = JSON.stringify(this.data);
     const state = Object.assign({}, saved.state || {});
     for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
