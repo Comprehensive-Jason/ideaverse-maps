@@ -2490,3 +2490,19 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm.ivm #animdock,.ivm.ivm .legend,.ivm.ivm .keycard,.ivm.ivm .mspop.seethru{border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18)}
 /* an open menu set aside for a moment while the toolbar measures its room */
 .ivm .mspop.ivm-unmeasured{display:none !important}
+
+/* phones: the toolbar in two tidy rows. The second row stays one line (Find shrinks to its glass before anything wraps), so the chevron that hides the bar ends it instead of sitting alone on a third row; Arrange ends the first row */
+.ivm.ivm.ivm[data-tbwrap="1"]:not([data-tbrwrap="1"]) header.tb2 .tbr{flex-wrap:nowrap}
+.ivm.ivm.ivm[data-tbwrap="1"]:not([data-findmini="1"]) header.tb2 .tbr .search{flex:1 1 90px;min-width:90px;max-width:none}
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .hcol{margin-left:auto}
+.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbl > #arrms{margin-left:auto}
+/* popups on a narrow map: rows that ran past the popup's edge wrap instead */
+.ivm .mspop .seg,.ivm .tbpop .seg{max-width:100%;flex-wrap:wrap;border-radius:14px}
+.ivm .mtwin.mtslide{flex-wrap:wrap;row-gap:6px}
+.ivm .mtwin.mtslide .fixrow{min-width:0;max-width:100%}
+.ivm .mtwin.mtslide .fixrow input.fixd{flex:0 1 118px;min-width:0}
+.ivm .ckany .ckxgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@container ivm (max-width:560px){
+.ivm.ivm header.tb2 #mapopts .mini{white-space:normal}
+.ivm.ivm header.tb2 #mapopts .sfmenu .chxbox{width:auto;max-width:100%}
+}
