@@ -4738,7 +4738,7 @@ let raf = 0; function draw(){ if (HOLOPAUSE && typeof holoOn === "function" && h
 // paint now, not next frame: a resized canvas is blank until it's drawn again, and waiting a frame showed that blank (the map blinked when the top bar tucked away)
 function drawNow(){ if (HOLOPAUSE && typeof holoOn === "function" && holoOn()) return; if (raf) { win.cancelAnimationFrame(raf); frames.delete(raf); raf = 0; } render(); }
 function animateTo(t){ const k0=k, x0=tx, y0=ty, t0=performance.now(), dur=420, mid = morphId;
-  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.max(0, Math.min(1,(now-t0)/dur)), e = 1-Math.pow(1-p,3);   /* a frame can carry a time from before the glide began: below 0 the zoom turned negative and the map stuck there (fork) */
     k = k0 + (t.k-k0)*e; tx = x0 + (t.tx-x0)*e; ty = y0 + (t.ty-y0)*e; render(); if (p<1) RAF(step); };
   RAF(step); }
 let sphTw = 0, sphTurning = false;
@@ -6221,7 +6221,7 @@ function makeEd(kind){
   const tab = side ? $("#main").createEl("button", { cls: "dtab edtab edtab-" + kind, attr: { "aria-label": "Show the editor", title: "Show the editor" } }) : null; if (tab) tab.hidden = true;
   const o = { kind, el, nav, strip, drop, open_: "", sub_: "", ed: null, path: null, key: "", pb, col: side && pref("iv-edcol-" + kind, false) === true,
     tabSync(){ if (!tab) return; const on = o.col && !!o.path; tab.hidden = !on; if (!on) return; const nm = t.textContent || "";
-      tab.setText((kind === "left" ? "›  " : "‹  ") + (nm.length > 40 ? nm.slice(0, 39) + "…" : nm)); if (kind === "right") tab.style.right = sideW() + "px"; if (kind === "right") stackTabs(); },
+      tab.setText(nm.length > 40 ? nm.slice(0, 39) + "…" : nm); if (kind === "right") tab.style.right = sideW() + "px"; if (kind === "right") stackTabs(); },
     collapse(c){ o.col = c; save("iv-edcol-" + kind, c); if (o.path) { el.hidden = c; o.key = ""; o.place(); } o.tabSync(); edFree(); if (!c && o.ed) { o.ed.resize(); } draw(); },
     place(){ o.tabSync(); if (el.hidden) return; const r = edRect(kind), c = cv.getBoundingClientRect(), pr = (el.offsetParent || el.parentElement).getBoundingClientRect(), key = [r.x, r.y, r.w, r.h, c.left - pr.left, c.top - pr.top].join(); if (key === o.key) return; o.key = key;
       el.style.left = (c.left - pr.left + r.x) + "px"; el.style.top = (c.top - pr.top + r.y) + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px"; if (o.ed) o.ed.resize(); },
@@ -6229,7 +6229,7 @@ function makeEd(kind){
     async open(i){ const p = N[i].path, prevP = o.path; if (!o.ed) { o.ed = host.editCard(); body.appendChild(o.ed.el); }
       const nw = o.path !== p; o.path = p; t.setText(N[i].title); if (nw) { o.open_ = ""; o.sub_ = ""; } fillStrip(o, i); edLook(el); const was = el.hidden; el.hidden = o.col; o.key = ""; o.place(); if (was !== el.hidden) edFree();
       if (kind === "right" && nw) { supHist(p); hudFollow(i); if (holoOn()) supTab(i, prevP); }   /* in the Holodeck every note beside you has a tab (0.9.42) */   /* a note that opens beside is the active one: the HUD, and in Focus the graph, follow it (0.9.28) */
-      if (nw) { await o.ed.open(p); o.ed.resize(); propKeep(el); } } };
+      if (nw) { const ed_ = o.ed; await ed_.open(p); if (o.ed !== ed_) return; /* closed while the note was loading (Edit mode flipped off) */ ed_.resize(); propKeep(el); } } };
   /* drag a title bar onto the other note and they swap (0.9.42): a plain click still tucks it away */
   { let hd_ = null, swallow = false;
     hd.addEventListener("pointerdown", e => { if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest("button") || !o.path) return; hd_ = { x: e.clientX, y: e.clientY, on: false, gh: null, tgt: null };
@@ -6351,6 +6351,11 @@ function leftEdge(){ const M = $("#main"); if (!EDS || !M) return; const on = !E
   M.setCssProps({ "--edl": x + "px", "--edw": w + "px" }); placeAnitab(); }
 function panBack(){ if (PANAUTO && EDS.left.el.hidden) { PANAUTO = false; setCollapsed(false, true); } }   // the note panel returns when the primary note closes
 function closeEds(){ for (const o of Object.values(EDS)) o.close(); panBack(); }
+// Display → Edit mode, switched in place (fork): it used to rebuild the whole map, which blinked, slid the tucked panels out and back, and let go of the note you were on
+function editMode(on){ if (on === EDITM) return; const held = HOLOPAUSE && holoOn(); EDITM = on; save("iv-editm", on); orbKey = "";
+  if (!on) { closeEds(); if (held) holoCatchUp(); }   /* a map paused behind the Holodeck missed your last moves */
+  else if (edOn() && sel >= 0 && vis[sel]) { tabTake(sel); void openMain(sel); }   /* the note you're on opens, as if you had just picked it */
+  edFree(); syncOrbs(); cmpSync(); arenaSync(); if (view === "compass") refitSoon(); draw(); }
 async function openMain(i){ if (!edOn() || i < 0 || !vis[i]) { EDS.left.close(); if (!edOn()) EDS.right.close(); if (PANAUTO) { PANAUTO = false; setCollapsed(false, true); } return; }
   const m = edMain();
   if (m.el.hidden && !m.col && !drawerCollapsed) { PANAUTO = true; setCollapsed(true, true); }   // the editor shows the note: the note panel tucks away (its tab brings it back)
@@ -8697,9 +8702,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   alCb.onchange = () => { if (alCb.checked !== showAll) $("#alllinks").click(); };
   /* Edit mode became the map's way of working (0.8.214): its switch and the indented group are gone, and what it held sits at the top level:
      the editor's theme and opacity together, note mini-previews, and orb tab names (orb tabs themselves are always on) */
-  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map rebuilds itself to match */
+  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map stays as it is and only the editors come and go (editMode) */
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = EDITM; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Edit mode" });
-    cb.onchange = () => { save("iv-editm", cb.checked); if (host.remount) host.remount(); }; }
+    l.classList.add("editm"); cb.onchange = () => editMode(cb.checked); }
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = HOLOPAUSE; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Pause the map behind the Holodeck" });
     cb.onchange = () => { holoPause(cb.checked); }; }
   { const g = DI.p;
@@ -8883,7 +8888,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
         "Color all links by Idea Emergence": "The links inside your notes, in any Obsidian tab and in the map's editors, colored by how the note they lead to relates: up gold, related purple, above blue, below green (red with Starfield link colors), other properties coral. The map's own lines don't change.\n\nIt needs a map open in a tab. After a restart, click the map's tab once.",
         "Links HUD": "The picked note's links in a panel on the right.", "Show relevance scores": RELHELP || "How close each linked note is, 100 for the closest.", "Colored names": "Each link's name in its line's color.", "Group property links": "Links that come only from properties go under a header per property.",
         "Automatically see mini-preview on hover": "Hovering a row shows its note's preview without holding ⌘.", "Links order": ["Relative: " + LINKHELP.remg.join(" "), "Emergence: " + LINKHELP.lvl.join(" "), "Relevance: " + LINKHELP.rel.join(" ")].join("\n\n"), "Show inlink/outlink arrows": "← links in, → links out, ↔ both, before each name.", "Show link score": "Each note's link score (the score that sets its level) in place of relevance, under Relative or Emergence.", "Show Idea Emergence orbs": "Each row's level as the Holodeck tab's orb: 5 a rounded square, 4 a diamond, 3 to 1 a circle.", "Show emojis on links": "Each linked note's emoji before its name. One from the file name carries a small dot.", "Show unrequited links only": "Notes that link to the picked note when it doesn't link back stay bright; the rest dim. Drag one onto the primary note to link it.", "Recents HUD": "The notes you changed most lately, in a panel on the right.", "Emojis": "Each note's emoji before its name.", "Show time since modified": "How long ago each note changed.",
-        "See-through tabs": "The tucked Recents and Links tabs follow the HUD's opacity, down to just an outline.", "Show orb tab names": "Each orb tab's note name under it.", "Contrails": "Your jumps from note to note, as fading vapor trails.",
+        "See-through tabs": "The tucked tabs follow the HUD's opacity, down to just an outline.", "Show orb tab names": "Each orb tab's note name under it.", "Contrails": "Your jumps from note to note, as fading vapor trails.",
         "Pause the map behind the Holodeck": "On: in the Holodeck the map behind your notes holds still. It stops redrawing and stops following the note you're in, and the veil loses its blur, so switching notes costs about what it does in plain Obsidian. The Links HUD still follows your notes. Off (or leaving the Holodeck), the map catches up at once.",
         "Edit mode": "On: a note you pick opens in the map's own editors (the primary note on the left, the support note on the right, orb tabs on top). Off: the map is just the map; a picked note opens in an Obsidian tab beside it.", "Show the way home": "From the note you're on, the fewest links back to Home (or a note you choose).", "Show area and projects selector": "A panel to pick areas and projects; each one picked lights up its notes." };
       const order = [find("Show all links"), find("Book cover shapes"), H("Link colors"), find("Starfield link colors"), find("Collection links in coral"), find("Color all links by Idea Emergence"),
