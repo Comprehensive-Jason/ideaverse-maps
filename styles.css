@@ -305,16 +305,22 @@
 .ivm .msf{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .ivm #collcount{font:500 11px var(--mono);color:var(--muted)}
 .ivm .panel{position:absolute;top:12px;right:12px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;box-shadow:0 8px 24px rgba(0,0,0,.16)}
-.ivm .panel .ph{display:flex;justify-content:space-between;align-items:center}
-.ivm .panel .ph b{font:var(--dw) 20px var(--display)}
-.ivm .panel .x{border:1px solid var(--line);background:none;border-radius:999px;padding:3px 9px;cursor:pointer;color:var(--muted);font:500 12px var(--mono)}
+.ivm .panel .ph{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:4px}
+.ivm .panel .ph b{font:var(--ttl-f);letter-spacing:var(--ttl-ls);text-transform:uppercase;color:var(--ttl-c)}
 .ivm .panel .pn{font-size:12.5px;color:var(--muted);margin:6px 0 10px}
 .ivm .srow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:2px 8px;align-items:center;margin:0 0 9px}
 .ivm .srow span{font-size:13px}
 .ivm .srow b{font:500 12px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 .ivm .srow input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
 .ivm .srow small{grid-column:1/-1;font-size:11.5px;color:var(--muted);margin-top:-2px}
-.ivm .panel h6{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:12px 0 8px}
+.ivm .panel h6{font:var(--lbl-f);letter-spacing:var(--lbl-ls);text-transform:uppercase;color:var(--lbl-c);margin:12px 0 8px}
+.ivm #scorepanel h6{display:flex;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+/* Scoring's sliders, as Display's rows: name, "?" and value on one line, the slider under them */
+.ivm #scorepanel .srow{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;margin:0;padding:5px 0}
+.ivm #scorepanel .srow:hover{background:none}
+.ivm #scorepanel .srow span:not(.qh){display:flex;align-items:center;font:500 12.5px var(--font-interface,inherit);color:var(--ink)}
+.ivm #scorepanel .srow b{font:500 11px var(--mono);color:var(--muted)}
+.ivm #scorepanel .srow .qh{font-size:8.5px}
 .ivm .pcounts{font:500 11.5px var(--mono);color:var(--muted);margin:8px 0 10px;display:flex;flex-wrap:wrap;gap:4px 12px}
 .ivm .pcounts b{color:var(--ink);font-weight:500}
 .ivm .focusbar{flex-basis:100%;order:9;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:999px;padding:2px 3px 2px 10px;font-size:12.5px;min-width:0;overflow:hidden}
@@ -523,7 +529,7 @@
 /* Bookshelf: call-number index */
 .ivm #callcopy{margin:6px 0 8px}
 .ivm #callq{width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);margin:0 0 6px}
-.ivm #calllist h5{margin:12px 0 4px;font:var(--lbl-f);letter-spacing:var(--lbl-ls);text-transform:uppercase;color:var(--accent)}
+.ivm #calllist h5{margin:12px 0 4px;font:var(--lbl-f);letter-spacing:var(--lbl-ls);text-transform:uppercase;color:var(--lbl-c)}
 .ivm #calllist h6{display:flex;justify-content:space-between;margin:8px 0 2px;font:500 11px var(--mono);color:var(--muted)}
 .ivm #calllist ul{list-style:none;margin:0;padding:0;display:grid;gap:1px}
 .ivm #calllist li button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:6px;cursor:pointer;color:var(--ink);font-size:13px}
@@ -2497,9 +2503,9 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 /* the Filter menu fits its row of list switches on one line (as far as the map allows) */
 .ivm header.tb2 #filtpop{min-width:min(var(--fhw, 0px),calc(100cqw - 24px))}
 .ivm .fheads .fhb{white-space:nowrap}
-/* one look for every floating panel: the Animations dock, the legend, the key card and the see-through year menus match the other menus
+/* one look for every floating panel: the Animations dock, the legend, the key card, the side panels (Scoring, Efforts, Call numbers) and the see-through year menus match the other menus
    (12px corners, the background at 77% with a soft blur, the same shadow) */
-.ivm.ivm #animdock,.ivm.ivm .legend,.ivm.ivm .keycard,.ivm.ivm .mspop.seethru{border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.ivm.ivm #animdock,.ivm.ivm .legend,.ivm.ivm .keycard,.ivm.ivm .panel,.ivm.ivm .mspop.seethru{border-radius:12px;background:color-mix(in srgb,var(--bg) 77%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.18)}
 /* an open menu set aside for a moment while the toolbar measures its room */
 .ivm .mspop.ivm-unmeasured{display:none !important}
 /* phones: the toolbar in two tidy rows. The second row stays one line (Find shrinks to its glass before anything wraps), so the chevron that hides the bar ends it instead of sitting alone on a third row; Arrange ends the first row */
@@ -2537,3 +2543,5 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm-steps { overflow-wrap: anywhere; }
 .ivm-gg { display: inline-block; margin-right: 10px; }
 .ivm-gg i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: var(--gg); }
+/* Display: a row that would do nothing on the map you're on (dispSync in mapApp.js) */
+.ivm.ivm.ivm #disppop > .nohere{display:none}
