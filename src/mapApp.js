@@ -7961,7 +7961,7 @@ root.querySelectorAll('input[name="ssrc"]').forEach(r => r.onchange = () => { if
   syncSenseSrc(); legend(); morph(true); if (sel >= 0) win.setTimeout(() => select(sel, true), 0); });
 syncSenseSrc();
 // Settings → Sensemakers changed: the notes glide to their new places, and an open note's panel says why
-if (host.onSense) host.onSense(() => { if (dead) return; senseCompute(); senseAI(); if (view !== "sense") return; layoutSense(); legend(); morph(true); if (sel >= 0) select(sel, true); });
+if (host.onSense) host.onSense(() => { if (dead) return; senseCompute(); senseAI(); if (view !== "sense") return; morph(true); if (sel >= 0) select(sel, true); });
 root.dataset.view = view; syncTimebar(); root.dataset.dome = domeOn() || sphOn() || geo3On() ? "1" : "";
 win.setTimeout(() => { const b = root.querySelector(`#vseg button[data-v="${view}"]`); if (b && isPhone()) b.scrollIntoView({inline:"nearest", block:"nearest"}); }, 50);
 dbg.__ivArc = nm => { const c = CHCAT.find(c => c.short === nm); if (!c) return null; const a = (c.a0 + c.a1)/2, r = $("#cv").getBoundingClientRect(); return [r.left + sx(CH_C.x) + Math.cos(a)*CH_R*k*1.07, r.top + sy(CH_C.y) + Math.sin(a)*CH_R*k*1.07]; };

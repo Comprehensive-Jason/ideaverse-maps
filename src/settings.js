@@ -45,8 +45,8 @@ export class MapsSettingTab extends PluginSettingTab {
     // folders and #tags (a tag counts if it or a tag nested under it is used)
     const places = () => [...has.folders(), ...(has.tags() || [])];
     const lost = l => { const tags = has.tags(); return [...notIn(l.filter(v => !isTag(v)), has.folders()), ...(tags ? notIn(l.filter(isTag), tags) : [])]; };
-    const folderList = (name, desc, key, exact) => field(row(name, desc), { area: true, hint: "Folder/path or #tag, one per line", value: (s[key] || []).join("\n"), set: set(key, list), choices: places, sep: LINES,
-      check: () => { const l = s[key] || [], all = exact ? new Set(has.folders()) : null; return missing(all ? l.filter(v => isTag(v) ? lost([v]).length : !all.has(v)) : lost(l)); } });
+    const folderList = (name, desc, key) => field(row(name, desc), { area: true, hint: "Folder/path or #tag, one per line", value: (s[key] || []).join("\n"), set: set(key, list), choices: places, sep: LINES,
+      check: () => missing(lost(s[key] || [])) });
     const folderOne = (name, desc, key) => field(row(name, desc), { hint: "Folder/path", value: s[key] || "", set: set(key, one), choices: () => has.folders(), check: () => missing(s[key] ? notIn([s[key]], has.folders()) : []) });
     // property names, split by commas; the names the plugin starts with don't count as missing
     const props = (name, desc, key, def, { hint, now, then, numbers } = {}) => field(row(name, desc), { hint: hint || def.join(", "), value: (now || (s[key] && s[key].length ? s[key] : def)).join(", "),
@@ -166,7 +166,7 @@ export class MapsSettingTab extends PluginSettingTab {
   /** Settings → Sensemakers: a row per tag or folder with a slider each way, and how strongly each kind of clue counts. An open map follows the sliders. */
   sensemakers(containerEl, { has, lost, missing }) {
     const p = this.plugin, s = p.settings, { lean, ...strength } = readSense(s);
-    const keep = debounce(() => { void p.saveSettings(); }, 400, true), show = debounce(() => p.resenseMaps(), 60, false), changed = () => { keep(); show(); };
+    const keep = debounce(() => { void p.saveSettings(); }, 400, true), show = debounce(() => p.resenseMaps(), 60, false), changed = () => { p.settingsHeld = true; keep(); show(); };   // held: a Sync read before the save goes out keeps what you just set
     const slider = (el, label, [lo, hi, step], value, set) => { const c = new SliderComponent(el).setLimits(lo, hi, step).setValue(value).setDynamicTooltip(); c.sliderEl.setAttr("aria-label", label);
       c.sliderEl.addEventListener("input", () => set(c.getValue())); c.onChange(set); return c; };   // input: while it's dragged, on every Obsidian version
 
