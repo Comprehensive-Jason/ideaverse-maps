@@ -111,7 +111,7 @@ const setEmoOn = (v, on) => { EMON = { ...EMON, [ekey(v)]: !!on }; save("iv-emon
 const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "stars", "graph", "ideaverse", "chord", "spiral", "lifeline", "tree"]);
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
 // Display → Assign emojis (0.7.57): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
-// and only a note with none falls back to the base column (Settings → Emoji labels)
+// and only a note with none falls back to the base column (Settings → Colors and labels)
 let EMOF = (() => { const o = pref("iv-emofold", null); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; })();
 let EMOI = null;   // note index → its emoji
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
@@ -4816,7 +4816,7 @@ function rad(i){ if (emoAt(i)) return emoSize(i) * .45; if (view === "lincal") r
 let BACON = pref("iv-bacon", false) === true, BACTO = pref("iv-bacto", null), BACCURVE = pref("iv-baccurve", false) === true;   // BACTO: the path of the note to find the way to (null: Home)
 const BAC = { key: "", par: null, to: -1 };
 function baconHome(){ let r = -1, b = -1;
-  // Settings → Show the way home: a note named there (or its path) comes first
+  // Settings → Way home note: a note named there (or its path) comes first
   { const w = (host.wayHome ? host.wayHome() : "").trim().toLowerCase().replace(/\.md$/, ""); if (w) { const i = N.findIndex(d => d.title.toLowerCase() === w || d.path.toLowerCase().replace(/\.md$/, "") === w); if (i >= 0 && vis[i]) return i; } } for (let i=0;i<n;i++) if (vis[i] && N[i].home && !ARCH[i]) { const d = out[i].length + inn[i].length; if (d > b) { b = d; r = i; } }
   if (r < 0) for (let i=0;i<n;i++) if (vis[i] && !ARCH[i] && (r < 0 || byRank(i, r) < 0)) r = i; return r; }
 function baconTarget(){ if (BACTO) { const i = N.findIndex(d => d.path === BACTO); if (i >= 0 && vis[i]) return i; } return baconHome(); }
@@ -7010,7 +7010,7 @@ const LCUI = (() => { const c = $("#lcctl"); for (const el of [...c.children]) e
   a.oninput = b.oninput = () => upd(false); a.onchange = b.onchange = () => upd(true);
   for (const [el, d] of [[pv, -1], [nx, 1]]) el.onclick = e => { e.stopPropagation(); const [y0, y1] = lcClamp(); const sh_ = Math.max(y0 - LCR0, Math.min(y1 - LCR1, d)); LCR0 += sh_; LCR1 += sh_; save("iv-lcr0", LCR0); save("iv-lcr1", LCR1); syncLC(); if (view === "lincal") morph(true, () => fitTarget()); };
   // Show emojis: each note's emoji from a base (Settings → Emoji labels; by default your Recents base's ✨ column), just left of its dot
-  { const r = c.createEl("label", { cls: "mini lcemo", attr: { title: "Each note's emoji from a base column (Settings → Emoji labels), beside its dot" } }); const cb = r.createEl("input", { type: "checkbox" }); cb.checked = emoOn("lincal"); { const f0 = FUI.emosw; FUI.emosw = () => { if (f0) f0(); cb.checked = emoOn("lincal"); }; } r.createEl("i", { cls: "sw" }); r.createSpan({ text: "Show emojis" });
+  { const r = c.createEl("label", { cls: "mini lcemo", attr: { title: "Each note's emoji from a base column (Settings → Colors and labels), beside its dot" } }); const cb = r.createEl("input", { type: "checkbox" }); cb.checked = emoOn("lincal"); { const f0 = FUI.emosw; FUI.emosw = () => { if (f0) f0(); cb.checked = emoOn("lincal"); }; } r.createEl("i", { cls: "sw" }); r.createSpan({ text: "Show emojis" });
     const st = c.createDiv({ cls: "pn lcemost" });
     cb.onchange = async () => { setEmoOn("lincal", cb.checked); st.setText(""); if (cb.checked) { const e_ = await loadEmo(); if (e_) st.setText(e_); } draw(); }; }
   /* the year layer's switches (0.8.170) */
@@ -8774,7 +8774,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   // Show the way home (Kevin Bacon): from the note you're on, the fewest links back to Home, or to a note you choose
   const bcSw = DI.p.createEl("label", { cls: "pmaps drow", attr: { "aria-label": "Kevin Bacon: from the note you're on, light up the fewest links back to Home (or a note you choose)" } }); const bcCb = bcSw.createEl("input", { type: "checkbox" }); bcSw.createEl("i", { cls: "sw" }); bcSw.createSpan({ text: "Show the way home" });
   const bcTo = DI.p.createDiv({ cls: "bacto" }); bcTo.createSpan({ cls: "btl", text: "To" }); const bcName = bcTo.createEl("button", { cls: "bcname", attr: { type: "button", "aria-label": "Choose the note to find the way to" } });
-  const bcBtns = bcTo.createSpan({ cls: "bcbtns" }), bcUse = bcBtns.createEl("button", { cls: "pchip", text: "Use this note", attr: { type: "button" } }), bcHome = bcBtns.createEl("button", { cls: "pchip", text: "Default", attr: { type: "button", title: "Head for the default note again (set in Settings → Show the way home)" } });
+  const bcBtns = bcTo.createSpan({ cls: "bcbtns" }), bcUse = bcBtns.createEl("button", { cls: "pchip", text: "Use this note", attr: { type: "button" } }), bcHome = bcBtns.createEl("button", { cls: "pchip", text: "Default", attr: { type: "button", title: "Head for the default note again (set in Settings → Way home note)" } });
   const syncBac = () => { bcCb.checked = BACON; bcTo.hidden = !BACON; if (!BACON && typeof bcClose === "function") bcClose(); const t = baconTarget(); bcName.setText(t >= 0 ? N[t].title : "nothing"); bcUse.disabled = sel < 0 || (t >= 0 && sel === t); bcHome.hidden = !BACTO;
     bcUse.title = sel < 0 ? "Click a note on the map first" : `Find the way to ${N[sel].title} instead`; };
   bcCb.onchange = () => { BACON = bcCb.checked; save("iv-bacon", BACON); syncBac(); draw(); };
