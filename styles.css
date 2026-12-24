@@ -1883,6 +1883,16 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .ivm main .legtab.trtab svg{width:13px;height:13px;display:block}   /* the chevron alone, no name: the tab keeps the Legend tab's width */
 .ivm .trtab[hidden]{display:none}
 .ivm #animdock{bottom:var(--lfb);max-height:calc(100% - var(--lfb) - 14px)}
+/* the right side holds its place on screen too. --trk is the height the shown trail takes from main (0 while tucked or gone). The zoom buttons keep 14px over the shown trail,
+   and at least their old 42px over the pane's bottom, clear of the status bar (--rfb0); the edge tabs take their share of the whole height, main and trail together */
+.ivm main{--rfb0:14px;--trk:calc(var(--trh,41px) - var(--trs));--rfb:calc(max(var(--rfb0), 14px + var(--trh,41px)) - var(--trk))}
+body:not(.is-mobile) .ivm main{--rfb0:42px}
+.ivm.ivm-land main{--rfb:var(--rfb0)}   /* no trail there, so no room to keep for it */
+.ivm main .zoom,body:not(.is-mobile) .ivm main .zoom,body:not(.is-mobile) .ivm main.has-drawer .zoom{bottom:var(--rfb)}
+.ivm main .dtab.rectab{top:calc(.16*(100% + var(--trk)))}
+.ivm main .edtab-right{top:calc(.39*(100% + var(--trk)))}
+.ivm main .dtab.hudtab{top:calc(.66*(100% + var(--trk)))}
+.ivm main .dtab.rectab,.ivm main .edtab-right,.ivm main .dtab.hudtab{max-height:calc(.22*(100% + var(--trk)))}
 @container ivm (max-width:760px){.ivm main{--lfb0:68px}   /* narrow panes keep the stack where it sat (68px) */
 .ivm #animdock{bottom:calc(14px + var(--trs));max-height:calc(100% - 28px - var(--trs))}
 .ivm div main.has-drawer .legtab.trtab:not([hidden]){display:block}}
