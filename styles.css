@@ -2501,13 +2501,13 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .tbb,.ivm.ivm.ivm[data-tbwrap="1"] header.tb2 .tbr > .ms > .tbb{padding:6px 5px}
 }
 /* popups on a narrow map: rows that ran past the popup's edge wrap instead */
-.ivm .mspop .seg,.ivm .tbpop .seg{max-width:100%;flex-wrap:wrap;border-radius:14px}
-.ivm .mspop .seg > button,.ivm .tbpop .seg > button{flex:1 1 auto}   /* wrapped, each line fills the width; on one line nothing changes */
 .ivm .mtwin.mtslide{flex-wrap:wrap;row-gap:6px}
 .ivm .mtwin.mtslide .fixrow{min-width:0;max-width:100%}
 .ivm .mtwin.mtslide .fixrow input.fixd{flex:0 1 118px;min-width:0}
-.ivm .ckany .ckxgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @container ivm (max-width:560px){
+.ivm .mspop .seg,.ivm .tbpop .seg{max-width:100%;flex-wrap:wrap;border-radius:14px}
+.ivm .mspop .seg > button,.ivm .tbpop .seg > button{flex:1 1 auto}   /* wrapped, each line fills the width */
+.ivm .ckany .ckxgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .ivm.ivm header.tb2 #mapopts .mini{white-space:normal}
 .ivm.ivm header.tb2 #mapopts .sfmenu .chxbox{width:auto;max-width:100%}
 .ivm .ckany .ckkey{white-space:normal}
