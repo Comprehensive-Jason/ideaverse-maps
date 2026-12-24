@@ -267,13 +267,15 @@ export async function mountInto(owner, el, opts) {
       if (!dir) return null;
       plugin.settings.viewsFolder = dir; await plugin.saveSettings("viewsFolder"); return dir; },
     readSaved: async () => { const f = app.vault.getAbstractFileByPath(savedPath()); return f instanceof TFile ? await app.vault.read(f) : null; },
-    writeSaved: async text => { if (opts.embed) return null;   // a map embedded in a note reads the views file, never writes it
-      const path = savedPath(); if (!path) return null;
+    // written only if the file still holds was (null: there's no file); false if it doesn't
+    writeSaved: async (text, was) => { if (opts.embed) return true;   // a map embedded in a note reads the views file, never writes it
+      const path = savedPath(); if (!path) return false;
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       if (dir && !app.vault.getAbstractFileByPath(dir)) await app.vault.createFolder(dir);
       const f = app.vault.getAbstractFileByPath(path);
-      plugin.lastSavedText = text; if (f instanceof TFile) await app.vault.process(f, () => text); else await app.vault.create(path, text);
-      return path; },
+      if (f instanceof TFile) { let ok = false; await app.vault.process(f, now => { ok = now === was; if (ok) plugin.lastSavedText = text; return ok ? text : now; }); return ok; }
+      if (was !== null || await app.vault.adapter.exists(path)) return false;   // on disk already, and about to show up in the vault
+      plugin.lastSavedText = text; await app.vault.create(path, text); return true; },
     // Capture: a picture or clip saved where the vault keeps attachments (Settings → Files and links), then opened on request
     saveCapture: async (name, buf) => {
       const path = await app.fileManager.getAvailablePathForAttachment(name, (app.workspace.getActiveFile() || {}).path || "");

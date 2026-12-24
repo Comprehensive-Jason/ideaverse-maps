@@ -2,6 +2,7 @@
    the page's code runs inside the plugin's view, scoped to `root`, with Obsidian handling storage, events and notes. */
 import { Menu, Notice, Platform, sanitizeHTMLToDom, setIcon } from "obsidian";
 import { ACE, foldCarry, folderGroup, folderHues, folderOrder, foldStatus, groupOf as folderOf, hasTag, isTag, parseDay, statusSet } from "./scan.js";
+import { mergeSaved } from "./savedviews.js";
 import { placeSense, quadAt, QUADS, readSense } from "./sense.js";
 import { LEAD_EMO, LINKHELP, LVGRAD, setCover } from "./spot.js";
 import { MK_CLASSIC, MK_DEFAULT, mkDefs, mkRender, mkSvg, mkValid } from "./mark.js";
@@ -7665,16 +7666,19 @@ if (!views.length && !vgroups.length && !(host.savedFolder && host.savedFolder()
 // views and tours are kept in the plugin's data and, once a folder is picked, in a plain JSON file in the vault (the file wins on load)
 let writeT = 0;
 const savedJSON = () => JSON.stringify({ about: "Saved views and recorded tours from Maps of the Ideaverse", saved: new Date().toISOString().slice(0, 10), groups: vgroups, views, tours: typeof tours !== "undefined" ? tours : [], emojis: EMOF }, null, 1);
+// Other devices and other open maps write the file too, and Sync can change its folder under an open map. So a write goes through only while the file
+// still holds what this map last read or wrote there (seen); if not, the two are merged first. A file that isn't whole (half-synced) is left alone:
+// the views stay in the plugin's data, and merge once it is
+let seen = null, writing = Promise.resolve();   // seen: {dir, text}, with text null for no file yet
 function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT);
-  writeT = win.setTimeout(async () => { if (await readViews()) { win.clearTimeout(writeT); void host.writeSaved(savedJSON()); } }, 300); }
-// the folder whose views file this map has read. The folder can change under an open map (Sync, or Settings), so the file there is read and merged
-// before the map first writes to it, or its views would be lost. A file that isn't whole (half-synced) counts as not read yet.
-// False: don't write now. The views are in the plugin's data, and merge once the file can be read or the map next opens
-let viewsDir = null;
-async function readViews(){ const dir = host.savedFolder(); if (dir === viewsDir) return true; if (dead || !dir) return false;
-  let txt; try { txt = await host.readSaved(); } catch { return false; }
-  if (host.savedFolder() !== dir || viewsDir === dir) return readViews();   // changed, or read by onSavedChange, meanwhile
-  if (!loadSavedText(txt, false)) return false; viewsDir = dir; return true; }
+  writeT = win.setTimeout(() => { writing = writing.then(writeNow).catch(e => console.warn("Maps of the Ideaverse: couldn't write the saved views file", e)); }, 300); }   // one at a time
+async function writeNow(){
+  for (let n = 0; n < 5; n++) { const dir = host.savedFolder(), text = savedJSON(); if (!dir) return;
+    if (seen && seen.dir === dir && await host.writeSaved(text, seen.text)) { seen = { dir, text }; return; }
+    if (!await readSaved()) return; win.clearTimeout(writeT); } }   // what was read is merged in: the next round writes it
+/** Read the file and merge it in. False: it can't be read now, or the map is closed. */
+async function readSaved(){ const dir = host.savedFolder(), text = dir && !dead ? await host.readSaved() : undefined;
+  if (text === undefined) return false; return host.savedFolder() === dir ? loadSavedText(text, dir) : readSaved(); }
 async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
 function syncFolderBtn(){ const b = $("#vexport"), d = host.savedFolder ? host.savedFolder() : null;
@@ -8055,22 +8059,20 @@ onKey(e => { if (!tourRun || /input|textarea|select/i.test(doc.activeElement.tag
   if (e.key === "ArrowRight") { e.preventDefault(); $("#tnext").click(); } else if (e.key === "ArrowLeft") { e.preventDefault(); $("#tprev").click(); } });
 syncRec(); syncFolderBtn();
 // load the saved-views file if there is one (it wins over the copy in the plugin's data); write it if there isn't yet
-// fromSync: the file changed under us (another device synced it in): take it as it is, so views deleted there go here too
-const loadSavedText = (txt, fromSync) => { if (dead) return false;
-  if (txt == null) { if (views.length || tours.length) writeSaved(); return true; }
-  try { const o = JSON.parse(txt), merge = (fromFile, local) => { if (fromSync) return [fromFile, 0]; const names = new Set(fromFile.map(x => x.name)); const extra = local.filter(x => !names.has(x.name)); return [fromFile.concat(extra), extra.length]; };
-    // the starter views a new device made for itself (group Base) never get pushed into a file that already has views
-    if (Array.isArray(o.views) && o.views.length && pref("iv-vseeded", false) === true && views.length === 2 && views.every(v => v.group === "Base" && (v.name === "Emergence" || v.name === "Emergence · Space-Time")) && !o.views.some(v => v.group === "Base")) {
-      views = []; vgroups = vgroups.filter(g => g.name !== "Base"); }
-    let nv = 0, nt = 0;   // anything saved here but missing from the file (made before the file existed) is kept and written back
-    if (Array.isArray(o.views)) [views, nv] = merge(o.views, views);
-    if (Array.isArray(o.tours)) [tours, nt] = merge(o.tours, tours);
-    if (o.emojis && typeof o.emojis === "object" && !Array.isArray(o.emojis)) { EMOF = o.emojis; save("iv-emofold", EMOF); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
-    else if (Object.keys(EMOF).length && !fromSync) nv++;   // assigned before the file had them: write them back
-    if (Array.isArray(o.groups)) { const have = new Set(o.groups.map(g => g.name)); vgroups = fromSync ? o.groups : o.groups.concat(vgroups.filter(g => !have.has(g.name))); save("iv-vgroups", vgroups); }
-    save("iv-views", views); save("iv-tours", tours); renderViewList(); renderTourList(); syncFolderBtn(); if (nv || nt) writeSaved(); return true; } catch { return false; /* not valid JSON (or half-synced): leave both as they are */ } };
-const savedReady = host.readSaved && host.savedFolder() ? readViews() : Promise.resolve();
-if (host.onSavedChange) host.onSavedChange(txt => { const dir = host.savedFolder(); viewsDir = loadSavedText(txt, dir === viewsDir) ? dir : null; });   // a folder this map hasn't read yet: merged
+const loadSavedText = (text, dir) => { if (dead) return false;
+  if (text == null) { seen = { dir, text }; if (views.length || tours.length) writeSaved(); return true; }
+  let o, base = null; try { o = JSON.parse(text); if (seen && seen.dir === dir && seen.text) base = JSON.parse(seen.text); } catch { return false; }   // not valid JSON (or half-synced): leave both as they are
+  if (!o || typeof o !== "object") return false;
+  // the starter views a new device made for itself (group Base) never get pushed into a file that already has views
+  if (!base && Array.isArray(o.views) && o.views.length && pref("iv-vseeded", false) === true && views.length === 2 && views.every(v => v.group === "Base" && (v.name === "Emergence" || v.name === "Emergence · Space-Time")) && !o.views.some(v => v.group === "Base")) {
+    views = []; vgroups = vgroups.filter(g => g.name !== "Base"); }
+  // as the map opens, the file's emojis replace the copy in the plugin's data
+  const r = mergeSaved(base, { groups: vgroups, views, tours, emojis: !seen && o.emojis ? {} : EMOF }, o); seen = { dir, text };
+  views = r.views; tours = r.tours; vgroups = r.groups; save("iv-vgroups", vgroups); save("iv-views", views); save("iv-tours", tours);
+  if (JSON.stringify(r.emojis) !== JSON.stringify(EMOF)) { EMOF = r.emojis; save("iv-emofold", EMOF); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
+  renderViewList(); renderTourList(); syncFolderBtn(); if (r.more) writeSaved(); return true; };
+const savedReady = host.readSaved && host.savedFolder() ? readSaved().catch(() => {}) : Promise.resolve();
+if (host.onSavedChange) host.onSavedChange(text => { loadSavedText(text, host.savedFolder()); });
 // every popover stays inside the map: when one opens, nudge it sideways if it would spill past either edge
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
