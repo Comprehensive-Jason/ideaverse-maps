@@ -7670,14 +7670,23 @@ const savedJSON = () => JSON.stringify({ about: "Saved views and recorded tours 
 // still holds what this map last read or wrote there (seen); if not, the two are merged first. A file that isn't whole (half-synced) is left alone:
 // the views stay in the plugin's data, and merge once it is
 let seen = null, writing = Promise.resolve();   // seen: {dir, text}, with text null for no file yet
-function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT);
-  writeT = win.setTimeout(() => { writing = writing.then(writeNow).catch(e => console.warn("Maps of the Ideaverse: couldn't write the saved views file", e)); }, 300); }   // one at a time
+function writeSaved(){ if (!host.writeSaved || !host.savedFolder()) return; win.clearTimeout(writeT); writeT = win.setTimeout(startWrite, 300); }
+function startWrite(){ stopWrite(); writing = writing.then(writeNow).catch(e => console.warn("Maps of the Ideaverse: couldn't write the saved views file", e)); }   // one at a time
+function stopWrite(){ win.clearTimeout(writeT); writeT = 0; }
+// a write still waiting or under way when the map closes finishes: it merges and tries again like any other, but leaves the closed map and the plugin's data alone
 async function writeNow(){
-  for (let n = 0; n < 5; n++) { const dir = host.savedFolder(), text = savedJSON(); if (!dir) return;
-    if (seen && seen.dir === dir && await host.writeSaved(text, seen.text)) { seen = { dir, text }; return; }
-    if (!await readSaved()) return; win.clearTimeout(writeT); } }   // what was read is merged in: the next round writes it
-/** Read the file and merge it in. False: it can't be read now, or the map is closed. */
-async function readSaved(){ const dir = host.savedFolder(), text = dir && !dead ? await host.readSaved() : undefined;
+  for (let n = 0; n < 5; n++) { const dir = host.savedFolder(), text = savedJSON(), emo = EMOF; if (!dir) return;
+    if (seen && seen.dir === dir && await host.writeSaved(text, seen.text)) { saw(dir, text, emo); return; }
+    if (!await readSaved()) return; stopWrite(); } }   // what was read is merged in: the next round writes it
+// As a map opens, the file's emojis replace the plugin's copy, except those you changed since the file last held them all: emoWas is what it held then,
+// and stays in the plugin's data (iv-emowas) until they're in the file, in case it can't be read before the map closes
+let emoWas = pref("iv-emowas", null) || EMOF;
+const saveEmo = o => { save("iv-emowas", emoWas); EMOF = o; save("iv-emofold", EMOF); writeSaved(); emoBuild(); draw(); };   // o: a new object
+/** The file in dir holds text, with these emojis. */
+function saw(dir, text, emojis){ seen = { dir, text }; const mine = !dead || pref("iv-emowas", null) === emoWas; emoWas = emojis;
+  if (mine) save("iv-emowas", JSON.stringify(emojis) === JSON.stringify(EMOF) ? undefined : emoWas); }
+/** Read the file and merge it in. False: it can't be read now. */
+async function readSaved(){ const dir = host.savedFolder(), text = dir ? await host.readSaved() : undefined;
   if (text === undefined) return false; return host.savedFolder() === dir ? loadSavedText(text, dir) : readSaved(); }
 async function ensureFolder(){ if (!host.savedFolder || host.savedFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
 // the footer: "Saved in" and a small pill with the folder (click to move it); before you pick one, the pill says Choose folder
@@ -8059,20 +8068,21 @@ onKey(e => { if (!tourRun || /input|textarea|select/i.test(doc.activeElement.tag
   if (e.key === "ArrowRight") { e.preventDefault(); $("#tnext").click(); } else if (e.key === "ArrowLeft") { e.preventDefault(); $("#tprev").click(); } });
 syncRec(); syncFolderBtn();
 // load the saved-views file if there is one (it wins over the copy in the plugin's data); write it if there isn't yet
-const loadSavedText = (text, dir) => { if (dead) return false;
-  if (text == null) { seen = { dir, text }; if (views.length || tours.length) writeSaved(); return true; }
+const loadSavedText = (text, dir) => {
+  if (text == null) { seen = { dir, text }; if (!dead && (views.length || tours.length)) writeSaved(); return true; }
   let o, base = null; try { o = JSON.parse(text); if (seen && seen.dir === dir && seen.text) base = JSON.parse(seen.text); } catch { return false; }   // not valid JSON (or half-synced): leave both as they are
   if (!o || typeof o !== "object") return false;
   // the starter views a new device made for itself (group Base) never get pushed into a file that already has views
   if (!base && Array.isArray(o.views) && o.views.length && pref("iv-vseeded", false) === true && views.length === 2 && views.every(v => v.group === "Base" && (v.name === "Emergence" || v.name === "Emergence · Space-Time")) && !o.views.some(v => v.group === "Base")) {
     views = []; vgroups = vgroups.filter(g => g.name !== "Base"); }
-  // as the map opens, the file's emojis replace the copy in the plugin's data
-  const r = mergeSaved(base, { groups: vgroups, views, tours, emojis: !seen && o.emojis ? {} : EMOF }, o); seen = { dir, text };
-  views = r.views; tours = r.tours; vgroups = r.groups; save("iv-vgroups", vgroups); save("iv-views", views); save("iv-tours", tours);
-  if (JSON.stringify(r.emojis) !== JSON.stringify(EMOF)) { EMOF = r.emojis; save("iv-emofold", EMOF); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
+  const r = mergeSaved(base || (seen ? null : { emojis: emoWas }), { groups: vgroups, views, tours, emojis: EMOF }, o), emo = JSON.stringify(r.emojis) !== JSON.stringify(EMOF);
+  views = r.views; tours = r.tours; vgroups = r.groups; if (emo) EMOF = r.emojis; saw(dir, text, o.emojis || {});
+  if (dead) return true;   // closed: the write under way needs the merge, nothing else does
+  save("iv-vgroups", vgroups); save("iv-views", views); save("iv-tours", tours);
+  if (emo) { save("iv-emofold", EMOF); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
   renderViewList(); renderTourList(); syncFolderBtn(); if (r.more) writeSaved(); return true; };
 const savedReady = host.readSaved && host.savedFolder() ? readSaved().catch(() => {}) : Promise.resolve();
-if (host.onSavedChange) host.onSavedChange(text => { loadSavedText(text, host.savedFolder()); });
+if (host.onSavedChange) host.onSavedChange(text => { if (!dead) loadSavedText(text, host.savedFolder()); });
 // every popover stays inside the map: when one opens, nudge it sideways if it would spill past either edge
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
@@ -8824,7 +8834,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     ft.createDiv({ cls: "emowhere", text: "Turn on Show emojis in a map's gear to see them there (most maps with dots have it)." });
     const open = new Set(); let pick = null;   // folders showing their subfolders; the folder whose picker is open
     const first = v => { const g = [...new Intl.Segmenter().segment(v.trim())]; return g.length ? g[0].segment : ""; };
-    const setEmo = (f, e_) => { if (e_) EMOF[f] = e_; else delete EMOF[f]; EMOF = { ...EMOF }; save("iv-emofold", EMOF); writeSaved(); emoBuild(); draw(); };
+    const setEmo = (f, e_) => { const o = { ...EMOF }; if (e_) o[f] = e_; else delete o[f]; saveEmo(o); };
     const render = () => { list.empty();
       const row = (f, depth) => { const t = FT.get(f); if (!t) return; const own = EMOF[f], kids = t.kids.length > 0;
         const r = list.createDiv({ cls: "frow emorow" + (pick === f ? " picking" : "") }); r.setCssProps({ "--d": String(depth) });
@@ -8853,9 +8863,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       if (r.err) { st.setText(`Couldn't read emojis: ${r.err}`); return; }
       const cnt = new Map(); for (const [p_, e_] of Object.entries(r.map)) { if (!e_) continue; let q = p_; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); const m = cnt.get(q) || new Map(); m.set(e_, (m.get(e_) || 0) + 1); cnt.set(q, m); } }
       const most = m => { let b_ = null, bn = 0, t = 0; for (const [k_, v] of m) { t += v; if (v > bn) { b_ = k_; bn = v; } } return bn * 2 >= t ? b_ : null; };
-      let added = 0; const walk = (f, inh) => { const m = cnt.get(f), mine = m ? most(m) : null; if (mine && mine !== inh && !EMOF[f]) { EMOF[f] = mine; added++; } const t = FT.get(f); for (const k_ of (t ? t.kids : [])) walk(k_, EMOF[f] || inh); };
+      let added = 0; const o = { ...EMOF }, walk = (f, inh) => { const m = cnt.get(f), mine = m ? most(m) : null; if (mine && mine !== inh && !o[f]) { o[f] = mine; added++; } const t = FT.get(f); for (const k_ of (t ? t.kids : [])) walk(k_, o[f] || inh); };
       for (const f of FOLD) walk(f, null);
-      if (added) { EMOF = { ...EMOF }; save("iv-emofold", EMOF); writeSaved(); emoBuild(); draw(); }
+      if (added) saveEmo(o);
       const bn = String(r.path || "").split("/").pop().replace(/\.base$/, "");
       st.setText(added ? `Copied ${added} folder emoji${added === 1 ? "" : "s"} from ${bn}${r.col ? ` (${r.col})` : ""}` : `Nothing new to copy from ${bn}`); render(); };
     render(); }
@@ -9226,7 +9236,7 @@ let scopeSig = null, baseSig = null, baseDirty = false;
 if (following) win.setTimeout(() => followPath(host.activePath && host.activePath(), true), 400);   // opened while following: start on the active note
 
 return {
-  destroy(){ dead = true; xCall("destroy"); closeEds(); for (const o of Object.values(EDS)) o.el.remove(); pvLayer.remove(); ro.disconnect(); popObs.disconnect(); popRO.disconnect(); for (const id of frames) win.cancelAnimationFrame(id); frames.clear();
+  destroy(){ dead = true; if (writeT) startWrite(); xCall("destroy"); closeEds(); for (const o of Object.values(EDS)) o.el.remove(); pvLayer.remove(); ro.disconnect(); popObs.disconnect(); popRO.disconnect(); for (const id of frames) win.cancelAnimationFrame(id); frames.clear();
     win.clearTimeout(senseTimer); win.clearTimeout(pTimer); driftStop(); tip.remove(); },
   openNote(path){ const i = PIDX.get(path); if (i != null) navTo(i); },
   // a map embedded in a note (0.8.171): show a saved view, by name or as the view itself (from a .moti file)

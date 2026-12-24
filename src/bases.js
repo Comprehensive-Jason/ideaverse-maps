@@ -4,7 +4,7 @@ import { mountInto, openBeside } from "./view.js";
 /* Maps of the Ideaverse as a Bases view: the map, showing only the notes the base's query returns.
    Levels and scores still come from the whole vault, so a hub stays a hub inside a project. Needs Obsidian 1.10+. */
 export const BASES_VIEW = "ideaverse-map";
-const SHARED = new Set(["iv-packs1", "iv-tcol", "iv-pcol", "iv-acol", "iv-anim", "iv-legend", "iv-hcol", "iv-views", "iv-tours", "iv-subsoff", "iv-emofold"]);
+const SHARED = new Set(["iv-packs1", "iv-tcol", "iv-pcol", "iv-acol", "iv-anim", "iv-legend", "iv-hcol", "iv-views", "iv-vgroups", "iv-tours", "iv-subsoff", "iv-emofold", "iv-emowas"]);
 
 const makeView = BasesView => class MapBasesView extends BasesView {
   constructor(controller, containerEl, plugin) {
@@ -25,7 +25,8 @@ const makeView = BasesView => class MapBasesView extends BasesView {
     const load = () => { if (loaded || !this.config) return; loaded = true;   // the config can arrive after the view is created
       try { const v = this.config.get(KEY); if (v && typeof v === "object") this.own = Object.assign({}, v, this.own); } catch { /* keep what we have */ } };
     return {
-      get: key => { load(); if (Object.prototype.hasOwnProperty.call(this.own, key)) return this.own[key]; return key === "iv-view" ? "builder" : main.get(key); },   // a base opens on Base Builder until you pick another map
+      get: key => { load(); if (key === "iv-vgroups") return main.get(key);   // a base set up earlier may hold an old copy of the groups
+        if (Object.prototype.hasOwnProperty.call(this.own, key)) return this.own[key]; return key === "iv-view" ? "builder" : main.get(key); },   // a base opens on Base Builder until you pick another map
       set: (key, value) => { load();
         if (SHARED.has(key) || key.startsWith("iv-mig")) { main.set(key, value); return; }   // housekeeping and panel tucks stay with the plugin, so opening a base never edits its file
         if (JSON.stringify(value) === JSON.stringify(Object.prototype.hasOwnProperty.call(this.own, key) ? this.own[key] : main.get(key))) return;
