@@ -2923,7 +2923,8 @@ function ckSFDraw(g, W, VH, cx, cy, F, font){ const sf = ckSF(), dpr = win.devic
       g.globalAlpha = a_ * .9; g.strokeStyle = "#ffffff"; g.lineWidth = 1; g.beginPath(); g.moveTo(p_[0] - L_, p_[1]); g.lineTo(p_[0] + L_, p_[1]); g.moveTo(p_[0], p_[1] - L_); g.lineTo(p_[0], p_[1] + L_); g.stroke();
       g.fillStyle = "#ffffff"; g.beginPath(); g.arc(p_[0], p_[1], 1.6 * a_ + .4, 0, 6.2832); g.fill(); } g.globalAlpha = 1; }
   // the overview map (0.8.94), when it's on in Starfield: the whole sky seen from above, where you are and which way you're heading
-  if (CKX.mini) { const nar = W < 700 || VH < 520, bw = nar ? 104 : 140, bh = nar ? 74 : 100, bx = W - bw - 12, by = nar ? (VH < 520 && W >= 700 ? VH - bh - 8 : 50) : VH - bh - 12;   /* a narrow pane or phone: top right, clear of the scopes (0.8.140) */   /* bottom right (0.8.131) */   /* under the Back button */ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  if (!CKX.mini) ovSet("ck", -1);
+  if (CKX.mini) { const nar = W < 700 || VH < 520, bw = nar ? 104 : 140, bh = nar ? 74 : 100, bx = W - bw - 12, by = nar ? (VH < 520 && W >= 700 ? VH - bh - 8 : 50) : VH - bh - 12; ovSet("ck", by > VH / 2 ? by : -1);   /* Recents and Links stop above it in the corner (fork) */   /* a narrow pane or phone: top right, clear of the scopes (0.8.140) */   /* bottom right (0.8.131) */   /* under the Back button */ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const B of sf.B) { x0 = Math.min(x0, B.x - B.r); x1 = Math.max(x1, B.x + B.r); y0 = Math.min(y0, B.y - B.r); y1 = Math.max(y1, B.y + B.r); }
     const s_ = Math.min((bw - 12) / Math.max(1, x1 - x0), (bh - 12) / Math.max(1, y1 - y0)), mx = x => bx + 6 + (x - x0) * s_ + ((bw - 12) - (x1 - x0) * s_) / 2, my = y => by + 6 + (y - y0) * s_ + ((bh - 12) - (y1 - y0) * s_) / 2;
     g.globalAlpha = 1; g.fillStyle = "rgba(4,5,12,.82)"; g.strokeStyle = "rgba(160,180,255,.28)"; g.beginPath(); g.roundRect(bx, by, bw, bh, 10); g.fill(); g.stroke();
@@ -5589,7 +5590,7 @@ function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); ret
 /* ---------- Recents (0.8.237): the notes changed most lately,
    newest first, behind a tab on the map's right edge, above the Links tab. It opens a small panel (a hairline border, its own scroll): each row its emoji
    (a mini switch, on by default), its name and its age. Click a row to open it as the primary note (⌘ a new orb, Shift links it in); the panel stays open. */
-let TABCLR = pref("iv-tabclr", true) !== false;   /* the tucked HUD tabs follow the HUD's opacity (0.8.304; a Display switch since 0.8.309) */
+let TABCLR = pref("iv-tabclr", true) !== false; let RECFOOT = 0;   /* how far up from the map's bottom Recents and Links must end: clear of the overview map (fork) */   /* the tucked HUD tabs follow the HUD's opacity (0.8.304; a Display switch since 0.8.309) */
 let RECN = Math.max(5, Math.min(50, +pref("iv-recn", 30) || 30)), RECHV = -1, RECHVEL = null;   /* how many Recents show (Display, 5–50, 0.8.244); the row under the pointer, for ⌘ previews */
 let RECW = +pref("iv-recw", 0) || 0, RECLAY = null, RECLT = 0;   /* RECLAY: lays the rows on the curve and draws the shape; re-run live while the edge is dragged (0.8.260) */   /* Recents width, dragged at its left edge (0.8.257); 0 = as wide as its names */
 const RECEFRONT = true, RECLEFT = true; let RECAGE = pref("iv-recage", true) !== false, RECOP = (() => { const v = +pref("iv-recop", 0); return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;   /* new users start at 0% (0.8.329) */ })();   /* down to 0% (0.8.283) */   /* RECOP: Recents' background opacity, % (Display, 0.8.269) */   /* RECAGE: show how long ago each was changed (Display, 0.8.266) */   /* emoji first, titles left-aligned: the way Recents reads now (0.8.263); the switches are gone */   /* RECLEFT: titles left-aligned, so the emojis line up (still on the curve) (0.8.255) */   /* Recents: the emoji before the name and the age at the end (0.8.246) */
@@ -5629,6 +5630,10 @@ function recPv(){ if (RECHV < 0 || !RECHVEL || !(CMDK || HUDPV || SHIPPV)) { if 
   hudPv(RECHV, pe.left - c.left - 6, r.top + r.height / 2 - c.top, true); }
 /* in the Starship it's its own: always starts tucked away, and opening it there doesn't change the map's (0.8.273) */
 const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => { if (view === "cockpit") RECCK = v; else { RECOPEN = v; save("iv-recopen", v); } };
+/* Starfield's overview map in the bottom-right corner (the Chart's and the Ship's): its top edge in the canvas, px, or -1 while it isn't showing.
+   Recents and Links end above it, so a long list never runs over it (fork) */
+const OVT = { sf: -1, ck: -1 };
+function ovSet(k, y){ y = y < 0 ? -1 : Math.round(y); if (OVT[k] === y) return; OVT[k] = y; win.requestAnimationFrame(() => { try { recSync(); } catch (_) { /* not built yet */ } }); }
 function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); const on = RECON && !isPhone() && (view === "cockpit" || edOn()); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
@@ -5638,12 +5643,14 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
   const Hm = $("#main").clientHeight || 800, rTop = both ? Math.max(44, Math.round(Hm * .075)) : 50, lTop = Math.max(44, Math.round(Hm * .075)) + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" });
+  { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch (_) { ft = 0; }
+    for (const P of [RECEL, LKEL]) P.setCssProps({ "--rcfoot": ft + "px" }); RECFOOT = ft; }   /* clear of the overview map, with 10px to spare (fork) */
   if (on && !recIsOpen()) { const t_ = `‹  Recents`; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
   RECEL.classList.toggle("sized", RECW > 0 || both); LKEL.classList.add("sized");   /* the same width when both show, so they share one left edge on the arc */
-  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
+  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + RECFOOT; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
   let hd = null, box = null; const LH = 17.5;
   if (recShow) {
@@ -7783,9 +7790,9 @@ $("#dplay").onclick = () => drifting ? driftStop() : driftStart(); syncDrift();
 let MINI = pref("iv-mini", false) === true, MB = null;   // MB: the world box the overview shows
 const miniCv = doc.createElement("canvas"); miniCv.className = "minimap"; miniCv.hidden = true; cv.parentElement.appendChild(miniCv); const mctx = miniCv.getContext("2d");
 const miniOn = () => MINI && view === "stars" && !S3D && W > 520 && H > 380 && !(CAP.on && CAP.hide);
-function drawMini(){ if (!miniOn() || !BODIES.length) { miniCv.hidden = true; return; } miniCv.hidden = false;
+function drawMini(){ if (!miniOn() || !BODIES.length) { miniCv.hidden = true; ovSet("sf", -1); return; } miniCv.hidden = false;
   const mw = 196, mh = 128, d = Math.min(2, win.devicePixelRatio || 1); if (miniCv.width !== mw*d) { miniCv.width = mw*d; miniCv.height = mh*d; miniCv.style.width = mw + "px"; miniCv.style.height = mh + "px"; }
-  miniCv.style.left = Math.max(0, cv.offsetLeft + W - sideW() - 62 - mw) + "px"; miniCv.style.top = (cv.offsetTop + H - mh - (doc.body.classList.contains("is-mobile") ? 14 : 42)) + "px";   // beside the zoom buttons, in the part of the map you can see
+  miniCv.style.left = Math.max(0, cv.offsetLeft + W - sideW() - 62 - mw) + "px"; miniCv.style.top = (cv.offsetTop + H - mh - (doc.body.classList.contains("is-mobile") ? 14 : 42)) + "px"; ovSet("sf", H - mh - (doc.body.classList.contains("is-mobile") ? 14 : 42));   // beside the zoom buttons, in the part of the map you can see
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const b of BODIES) { const bx = UC.x + b.x, by = UC.y + b.y; x0 = Math.min(x0, bx - b.r); x1 = Math.max(x1, bx + b.r); y0 = Math.min(y0, by - b.r); y1 = Math.max(y1, by + b.r); }
   if (!BODIES.length) { x0 = UB.x0; y0 = UB.y0; x1 = UB.x1; y1 = UB.y1; }   /* an extension's layout may have no bodies (0.9.139) */
   const pad = 8, sc = Math.min((mw - 2*pad)/(x1 - x0), (mh - 2*pad)/(y1 - y0)), ox = (mw - (x1 - x0)*sc)/2 - x0*sc, oy = (mh - (y1 - y0)*sc)/2 - y0*sc; MB = { sc, ox, oy };
