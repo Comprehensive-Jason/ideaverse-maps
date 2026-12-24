@@ -111,7 +111,7 @@ const setEmoOn = (v, on) => { EMON = { ...EMON, [ekey(v)]: !!on }; save("iv-emon
 const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "stars", "graph", "ideaverse", "chord", "spiral", "lifeline", "tree"]);
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
 // Display → Assign emojis (0.7.57): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
-// and only a note with none falls back to the base column (Settings → Emoji labels)
+// and only a note with none falls back to the base column (Settings → Colors and labels)
 let EMOF = (() => { const o = pref("iv-emofold", null); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; })();
 let EMOI = null;   // note index → its emoji
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
@@ -7010,7 +7010,7 @@ const LCUI = (() => { const c = $("#lcctl"); for (const el of [...c.children]) e
   a.oninput = b.oninput = () => upd(false); a.onchange = b.onchange = () => upd(true);
   for (const [el, d] of [[pv, -1], [nx, 1]]) el.onclick = e => { e.stopPropagation(); const [y0, y1] = lcClamp(); const sh_ = Math.max(y0 - LCR0, Math.min(y1 - LCR1, d)); LCR0 += sh_; LCR1 += sh_; save("iv-lcr0", LCR0); save("iv-lcr1", LCR1); syncLC(); if (view === "lincal") morph(true, () => fitTarget()); };
   // Show emojis: each note's emoji from a base (Settings → Emoji labels; by default your Recents base's ✨ column), just left of its dot
-  { const r = c.createEl("label", { cls: "mini lcemo", attr: { title: "Each note's emoji from a base column (Settings → Emoji labels), beside its dot" } }); const cb = r.createEl("input", { type: "checkbox" }); cb.checked = emoOn("lincal"); { const f0 = FUI.emosw; FUI.emosw = () => { if (f0) f0(); cb.checked = emoOn("lincal"); }; } r.createEl("i", { cls: "sw" }); r.createSpan({ text: "Show emojis" });
+  { const r = c.createEl("label", { cls: "mini lcemo", attr: { title: "Each note's emoji from a base column (Settings → Colors and labels), beside its dot" } }); const cb = r.createEl("input", { type: "checkbox" }); cb.checked = emoOn("lincal"); { const f0 = FUI.emosw; FUI.emosw = () => { if (f0) f0(); cb.checked = emoOn("lincal"); }; } r.createEl("i", { cls: "sw" }); r.createSpan({ text: "Show emojis" });
     const st = c.createDiv({ cls: "pn lcemost" });
     cb.onchange = async () => { setEmoOn("lincal", cb.checked); st.setText(""); if (cb.checked) { const e_ = await loadEmo(); if (e_) st.setText(e_); } draw(); }; }
   /* the year layer's switches (0.8.170) */

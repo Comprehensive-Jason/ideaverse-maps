@@ -9,12 +9,13 @@ module.exports = async ({ page: main, sleep }) => {
     await mk('Lean/Pro logged.md', tag('🚀Project, 📅Log')); await mk('Lean/Only log.md', tag('📅Log')); await mk('Lean/Deep/Inside.md', 'Plain words.');
     const p = app.plugins.plugins['ideaverse-maps'], s = p.settings; delete s.senseLean; s.senseProjects = ['#🚀Project']; await p.saveSettings(); });   // as an older version left it
   await sleep(1500);
+  const go = path => main.evaluate(path => { const s = app.setting; if (s.openPagePath) s.openPagePath('ideaverse-maps', path ? [path] : []); }, path).then(() => sleep(400));   // Obsidian 1.13+: the page a setting is on; before, they're all on one
   if (mob) { await main.evaluate(() => app.emulateMobile(true)); await sleep(2500); await main.setViewportSize({ width: 412, height: 900 }); await sleep(500); }
   await main.evaluate(() => app.commands.executeCommandById('ideaverse-maps:open')); await main.waitForSelector('.ivm canvas', { timeout: 60000 }); await sleep(1200);
   await main.evaluate(() => document.querySelector('.ivm #vseg button[data-v="sense"]').click()); await sleep(1500);
   const at = t => main.evaluate(t => app.workspace.getLeavesOfType('ideaverse-maps')[0].view.debug.__ivSense.at(t), t), S = k => main.evaluate(k => app.plugins.plugins['ideaverse-maps'].settings[k], k);
   ok('the map is on Sensemakers', (await main.evaluate(() => document.querySelector('.ivm').dataset.view)) === 'sense'); ok('an old role still counts', (await at('Pro logged')).x > .3, await at('Pro logged'));
-  await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); }); await sleep(1500);
+  await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); }); await sleep(1500); await go('Sensemakers');
   for (const q of main.context().pages()) if (await q.locator('.ivm-leans').count().catch(() => 0)) page = q;   // newer Obsidians open settings in their own window
   console.log('settings in their own window:', page !== main);
   const rows = () => page.evaluate(() => [...document.querySelectorAll('.ivm-lean')].map(e => [e.querySelector('input[type=text]').value, ...[...e.querySelectorAll('input[type=range]')].map(r => +r.value), e.querySelector('.ivm-lean-q').textContent, e.querySelector('.ivm-miss').textContent]));
@@ -48,7 +49,7 @@ module.exports = async ({ page: main, sleep }) => {
   await btn('Add a row').click(); await sleep(300); { const i = (await rows()).length - 1, l = text(i); ok('a new row is ready to type in', await l.evaluate(e => e.ownerDocument.activeElement === e)); await page.keyboard.type('leandeep', { delay: 15 }); await sleep(600);
     const s = await page.evaluate(() => [...document.querySelectorAll('.suggestion-container .suggestion-item')].map(e => e.textContent)); ok('folders are offered', s.includes('Lean/Deep'), s); await page.keyboard.press('Enter'); await sleep(300); ok('picked, no warning', J((await rows())[i]) === J(['Lean/Deep', 0, 0, 'Neutral', '']), (await rows())[i]);
     await slide(range(i, 0), 10); await slide(range(i, 1), -10); ok('a folder leans too', (await at('Inside')).q === 'Creative', await at('Inside')); await l.fill('#nosuch'); await sleep(300); ok('warns about a tag nobody uses', /#nosuch/.test((await rows())[i][4]), (await rows())[i]); await l.press('Escape').catch(() => {});
-    if (!await page.locator('.ivm-leans').count()) { await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); }); await sleep(800); }
+    if (!await page.locator('.ivm-leans').count()) { await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); }); await sleep(800); await go('Sensemakers'); }
     await row(i).locator('.clickable-icon').nth(1).click(); await sleep(400); ok('removed', !(await rows()).some(r => r[0] === '#nosuch'), await rows()); }
   // the first row wins: a log moved above projects takes the logged project
   { for (let g = 0; g < 12 && await idx('#📅Log') > await idx('#🚀Project'); g++) await row(await idx('#📅Log')).locator('.clickable-icon').nth(0).click(); await sleep(1200); ok('Log moved above Project', await idx('#📅Log') < await idx('#🚀Project'), await rows()); ok('now the log wins', (await at('Pro logged')).q === 'Inner Guide', await at('Pro logged')); }

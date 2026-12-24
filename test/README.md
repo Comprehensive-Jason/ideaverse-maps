@@ -39,4 +39,6 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 
 `node test/sense.mjs` checks, without Obsidian, where Sensemakers puts notes: leanings (Settings → Sensemakers), how much the writing counts, the pull of linked notes, even spacing, and the reasons the note panel gives. `test/scenarios/sense-lean.js` checks the settings and that an open map follows them, in Obsidian, on any vault (`MOB=1` for a phone).
 
+`test/scenarios/settings-pages.js` checks the settings tab in Obsidian: every setting is on its page once, settings search finds them, and a redraw or a Sync read doesn't interrupt typing. It also runs on Obsidian before 1.13, which shows the same settings on one long page.
+
 `test/scenarios/display-switches.js` flips Display's switches on each map and compares the picture: a switch the menu shows must change something, one it hides must not, and Starfield link colors must not move the map. `VIEWS=v:emergence,gotreemap` picks the maps (two or three a run keeps it near a minute), `ROWS='Edit mode|HUD opacity'` the switches. Maps that never hold still (Starfield, Star Chart, the Starship) are printed but not judged.

@@ -117,7 +117,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     const before = JSON.stringify(this.data);
     const state = Object.assign({}, saved.state || {});
     for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
-    for (const k of this.unsavedSettings || []) if (saved.settings) saved.settings[k] = this.data.settings[k];   // so does a slider's
+    for (const k of this.unsavedSettings || []) if (saved.settings) saved.settings[k] = this.data.settings[k];   // so does a setting you're still typing or dragging
     const newSettings = !this.settingsHeld && saved.settings && JSON.stringify(saved.settings) !== JSON.stringify(this.data.settings);
     if (newSettings) { const s = this.data.settings;
       if (s) { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, saved.settings); }   // in place: an open settings tab holds this object
@@ -127,8 +127,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     if (JSON.stringify(this.data) === before) return;
     setCover(state["iv-cover"] === true);
     if (newSettings) {
-      const tab = this.settingTab;
-      if (tab && tab.containerEl.isConnected) tab.display();
+      if (this.settingTab) this.settingTab.redraw();
       this.graph = null; this.dirty = false; this.changed = new Set(); this.scanGen = (this.scanGen || 0) + 1;   // a scan already running starts over
       for (const v of this.basesViews || []) if (v.map) await v.reload();   // one still mounting gets the new graph from its scan
     }

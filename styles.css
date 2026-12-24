@@ -2544,7 +2544,9 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm-gg { display: inline-block; margin-right: 10px; }
 .ivm-gg i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: var(--gg); }
 /* Settings → Sensemakers: a row per tag or folder, its name on top and a slider each way under it */
-.ivm-leans { display: grid; gap: 8px; margin-bottom: 12px; }
+.setting-item.ivm-lean-item { flex-wrap: wrap; }
+.ivm-leans { display: grid; gap: 8px; flex: none; width: 100%; }
+.ivm-leans:empty { display: none; }
 .ivm-lean { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px 20px; padding: 10px 12px; border: 1px solid var(--background-modifier-border); border-radius: var(--setting-items-radius, var(--radius-m)); background: var(--setting-items-background, transparent); }
 .ivm-lean-top, .ivm-lean > .ivm-miss { grid-column: 1 / -1; }
 .ivm-lean > .ivm-miss { font-size: var(--font-ui-smaller); }
