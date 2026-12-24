@@ -5623,7 +5623,7 @@ function hudData(i){ if (HUDC.i === i && HUDC.rj === RADJ && HUDC.vv === VISV) r
 /* Links lives in the Recents panel now (0.8.284): one background, one curve, two sections; each tucks to its own
    edge tab. The map only draws the dashed line from a hovered row to its note, and keeps HUDBOX (the panel, in map pixels) for maps that leave it room */
 /* a search in the Links HUD (0.9.51): a faint magnifier after the count opens a field that narrows the rows as you type */
-let LKQ = "", LKQOPEN = false, RECLKQF = false;   /* RECLKQF: the field had the focus when the HUD redrew, so it keeps it */
+let LKI = -1, LKQ = "", LKQOPEN = false, RECLKQF = false;   /* RECLKQF: the field had the focus when the HUD redrew, so it keeps it */
 let LKHV = null, HUDTC = pref("iv-hudtc", true) !== false, HUDGRP = true,   /* always grouped now; the switch is gone (0.8.316) */ LKFOLD = (() => { const o = pref("iv-lkfold", null); return o && typeof o === "object" ? o : {}; })();   /* HUDGRP: property links grouped under their property (0.8.297); LKFOLD: which groups are folded */
 /* which property each of note i's property-only links sits in (0.8.297): written links (text, up, related, either way) stay ungrouped; the rest go under "→ KEY" (this note's
    property) or "← KEY" (the other note's property pointing here). Cached per note */
@@ -5719,6 +5719,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
   RECEL.classList.toggle("sized", RECW > 0 || both); LKEL.classList.add("sized");   /* the same width when both show, so they share one left edge on the arc */
   const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
+  const lk0 = LKEL.querySelector(".lkl"), lkNow = D_ ? D_.i : -1, lkTop = lk0 && LKI === lkNow ? lk0.scrollTop : 0; LKI = lkNow;   /* the same note's links redrawn (search opened, a group folded): the list stays scrolled where it was */
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
   let hd = null, box = null; const LH = 17.5;
   if (recShow) {
@@ -5752,14 +5753,14 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
       for (const g_ of lbox.querySelectorAll(".lkg")) { let nx = g_.nextElementSibling, any = false; while (nx && !nx.classList.contains("lkg")) { if (!nx.hidden && nx.classList.contains("lkr")) any = true; nx = nx.nextElementSibling; } g_.hidden = !!q && !any; }
       lct.setText(q ? `LINKS · ${m}/${n_}` : `LINKS · ${n_}`); if (RECLAY) RECLAY(); };
     const lkClose = () => { LKQ = ""; LKQOPEN = false; RECKEY = ""; recSync(); };
-    lsb.onclick = e => { e.stopPropagation(); if (LKQOPEN) { lkClose(); return; } LKQOPEN = true; RECKEY = ""; recSync(); const f_ = LKEL.querySelector(".lkq"); if (f_ instanceof HTMLInputElement) f_.focus(); };
+    lsb.onclick = e => { e.stopPropagation(); if (LKQOPEN) { lkClose(); return; } LKQOPEN = true; RECKEY = ""; recSync(); const f_ = LKEL.querySelector(".lkq"); if (f_ instanceof HTMLInputElement) f_.focus({ preventScroll: true }); };
     if (lqi) { const q_ = lqi; for (const ty of ["pointerdown", "click", "wheel"]) q_.addEventListener(ty, e => e.stopPropagation());
       q_.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); lkClose(); } });
       q_.addEventListener("input", () => { const was = !!LKQ.trim(); LKQ = q_.value; const nowQ = !!LKQ.trim();
         /* folded groups hide their rows: the first letter typed (or the last erased) redraws with them open, keeping the field's focus */
-        if (was !== nowQ && Object.keys(LKFOLD).length) { const pos = q_.selectionStart; RECKEY = ""; recSync(); const f_ = LKEL.querySelector(".lkq"); if (f_ instanceof HTMLInputElement) { f_.focus(); f_.setSelectionRange(pos, pos); } return; }
+        if (was !== nowQ && Object.keys(LKFOLD).length) { const pos = q_.selectionStart; RECKEY = ""; recSync(); const f_ = LKEL.querySelector(".lkq"); if (f_ instanceof HTMLInputElement) { f_.focus({ preventScroll: true }); f_.setSelectionRange(pos, pos); } return; }
         lkApply(); });
-      if (RECLKQF) win.setTimeout(() => { if (q_.isConnected) { q_.focus(); const L_ = q_.value.length; q_.setSelectionRange(L_, L_); } }, 0); }
+      if (RECLKQF) win.setTimeout(() => { if (q_.isConnected) { q_.focus({ preventScroll: true }); const L_ = q_.value.length; q_.setSelectionRange(L_, L_); } }, 0); }
     lhd.addEventListener("click", e => { if (e.target instanceof Element && e.target.closest("label, input, button")) return; e.stopPropagation(); hudCol(true); RECKEY = ""; recSync(); });
     const x2 = lhd.createEl("button", { cls: "rcx", text: "›", attr: { type: "button", "aria-description": "Tuck Links away" } }); x2.onclick = e => { e.stopPropagation(); hudCol(true); RECKEY = ""; recSync(); };
     lbox = LKEL.createDiv({ cls: "rcl lkl rcleft" });
@@ -5808,6 +5809,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   if (lkShow && LKQ.trim()) { const q = LKQ.trim().toLowerCase(), lct_ = lhd.querySelector(".rct"); let m = 0; for (const r_ of lbox.querySelectorAll(".lkr")) { const hit = (r_.dataset.q || "").includes(q); r_.hidden = !hit; if (hit) m++; }
     for (const g_ of lbox.querySelectorAll(".lkg")) { let nx = g_.nextElementSibling, any = false; while (nx && !nx.classList.contains("lkg")) { if (!nx.hidden && nx.classList.contains("lkr")) any = true; nx = nx.nextElementSibling; } g_.hidden = !any; }
     if (lct_) lct_.setText(`LINKS · ${m}/${lbox.querySelectorAll(".lkr").length}`); }
+  if (lbox && lkTop) lbox.scrollTop = lkTop;
   if (recShow) recGrip(RECEL); if (lkShow) recGrip(LKEL); RECEL.setCssProps({ "--rcrows": String(RECROWS) }); if (both) recVGrip();
   RECLAY = () => { if (recShow && hd && box) layPanel(RECEL, hd, box, LH); if (lkShow && lhd && lbox) layPanel(LKEL, lhd, lbox, LH);
     if (both && !RECEL.hidden) { const ph = RECEL.offsetHeight; if (ph && Math.abs(ph - RECPH) > 2) { RECPH = ph; win.requestAnimationFrame(() => { if (!dead) recSync(); }); } } };   /* Links' slot follows Recents' real height */
