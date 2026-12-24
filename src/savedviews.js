@@ -74,8 +74,10 @@ function add(base, other) {
   c.emojis.sort(byName); return grouped(c); }
 
 /** Two copies of one folder as one. Their id says which collection it is: the folder's own, or one begun there as a copy, and when. Two that were begun apart (a folder picked here
-    before its views file had come in from Sync, or on two devices) aren't versions of each other, so there neither replaces anything of the other. */
-function join(a, b, file) { if (a.id === b.id) return { id: a.id, ...mergeCopies(unseed(a, b), unseed(b, a), file) }; const [x, y] = a.id < b.id ? [a, b] : [b, a]; return add(x, y); }
+    before its views file had come in from Sync, or on two devices) aren't versions of each other, so there neither replaces anything of the other. One that was never used gives way. */
+const unused = c => !full(c) && !KINDS.some(k => Object.keys(c.deleted[k]).length);
+function join(a, b, file) { if (a.id !== b.id && unused(a) !== unused(b)) return unused(a) ? b : a;
+  if (a.id === b.id) return { id: a.id, ...mergeCopies(unseed(a, b), unseed(b, a), file) }; const [x, y] = a.id < b.id ? [a, b] : [b, a]; return add(x, y); }
 /** c once everything in it has moved to a folder: deleted here, but older than any change another device made to it since. */
 const emptied = c => { const e = blank(c.id); for (const k of KINDS) { Object.assign(e.deleted[k], c.deleted[k]); for (const n of names(c[k])) e.deleted[k][n] = Math.max(time(c.changed, k, n), Date.now() - YEAR / 2) + JUST; } return e; };
 /** Everything in the file has a time (1: not changed there since times are kept, or since the folder began as a copy), so what has none was put in by hand. */
@@ -105,9 +107,9 @@ export class SavedViews {
   store(a, news = false) { const b = this.copy(), c = a.copies.get(a.open), set = (k, v) => { if (!same(this.io.get(k), v)) this.io.set(k, v === undefined ? v : clone(v)); };
     for (const k of KINDS) if (!same(b[k], c[k])) { news = true; this.io.set(KEY[k], clone(k === "emojis" ? unpair(c[k]) : c[k])); }
     set("iv-savedat", { folder: a.open, id: c.id, changed: sorted(c.changed), deleted: sorted(c.deleted) });
-    const old = [...a.copies].filter(([f, x]) => f !== a.open && (f || full(x) || KINDS.some(k => Object.keys(x.deleted[k]).length))).sort(([x], [y]) => x < y ? -1 : 1);
+    const old = [...a.copies].filter(([f, x]) => f !== a.open && (f || !unused(x))).sort(([x], [y]) => x < y ? -1 : 1);
     set("iv-savedold", old.length ? Object.fromEntries(old.map(([f, x]) => [f, inFile(x)])) : undefined); this.was = clone(this.copy()); if (news) this.tell(); }
-  tell(but) { for (const cb of [...this.maps.keys()]) if (cb !== but) cb(); }
+  tell(but) { for (const cb of [...this.maps.keys()]) if (cb !== but) try { cb(); } catch (e) { console.warn("Maps of the Ideaverse: a map couldn't show the changed saved views", e); } }   // the others still hear of it
   /** Before the first change here, and before the folder changes: whose the data from an older version is. */
   begin() { const o = this.io.get("iv-savedat"); if (!dict(o) || typeof o.folder !== "string") this.store(this.all()); this.was ||= clone(this.copy()); }
 
@@ -139,7 +141,7 @@ export class SavedViews {
   flush() { if (this.cancel || this.owed.size) void this.sync(); }
 
   async run() {
-    for (const f of [...this.owed.keys()]) if (f && f !== this.io.folder()) await this.settle(f);
+    for (const f of [...this.owed.keys()]) if (f && f !== this.io.folder()) await this.settle(f).catch(e => console.warn("Maps of the Ideaverse: couldn't save to the old views file yet", e));
     for (let n = 0; n < 6; n++) { const dir = this.io.folder(); if (!dir) { this.owed.delete(""); return; }
       let a = this.all(); if (a.open !== dir && a.copies.has(dir)) this.show(a, dir);
       const f = await this.io.read(dir); if (!f) return; if (this.io.folder() !== dir) continue;

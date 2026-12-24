@@ -37,7 +37,7 @@ export class MapsSettingTab extends PluginSettingTab {
 
   /** Obsidian calls this each time it thinks data.json changed outside the app, and the plugin's own quick saves can look like that. Drawing the
       tab again takes the field you're typing in away, so it's done only when redraw() says the settings really changed. */
-  update() { if (this.settingItems && this.settingItems.length && !this.stale) return; this.stale = false; super.update?.(); }
+  update() { if (this.settingItems && this.settingItems.length && !this.stale) return; this.stale = false; this.drawing = true; try { super.update?.(); } finally { this.drawing = false; } }
   redraw() { if (super.update) { this.stale = true; this.update(); } else if (this.containerEl.isConnected) this.display(); }
 
   /** Obsidian before 1.13: the same settings on one page, with a heading for each section. */
@@ -61,8 +61,8 @@ export class MapsSettingTab extends PluginSettingTab {
     const warn = (st, text) => { let el = st.descEl.querySelector(".ivm-miss"); if (!el) el = st.descEl.createDiv({ cls: "ivm-miss mod-warning" }); el.setText(text); };
     const missing = l => l.length ? `Not found in this vault: ${l.join(", ")}` : "";
     // a field that offers choices() as you type (one per entry when it holds a list split by sep), saves with set(text), and shows what check() says is wrong
-    const field = (name, desc, { area, hint, value, set, choices, sep, check, shown, whole }) => row(name, desc, st => { let last = value(), box; const change = v => { last = v; set(v); warn(st, check(st)); }, done = () => { if (box.getValue() !== last) change(box.getValue()); };   // whole: saved once you leave it, press Enter or pick a match, not as you type
-      st[area ? "addTextArea" : "addText"](c => { box = c.setPlaceholder(hint).setValue(value()); if (whole) c.inputEl.addEventListener("change", done); else c.onChange(change); new FieldSuggest(this.app, c.inputEl, choices, change, sep); });
+    const field = (name, desc, { area, hint, value, set, choices, sep, check, shown, whole }) => row(name, desc, st => { let last = value(), box; const change = v => { last = v; set(v); warn(st, check(st)); }, done = () => { if (!this.drawing && box.getValue() !== last) change(box.getValue()); };   // whole: saved once you leave it, press Enter or pick a match, not as you type (nor when you switch to another window, or the tab is drawn again)
+      st[area ? "addTextArea" : "addText"](c => { box = c.setPlaceholder(hint).setValue(value()); if (whole) for (const on of ["change", "blur"]) c.inputEl.addEventListener(on, () => { if (c.inputEl.ownerDocument.hasFocus()) done(); }); else c.onChange(change); new FieldSuggest(this.app, c.inputEl, choices, change, sep); });
       warn(st, check(st)); return whole ? done : shown && shown(st, () => warn(st, check(st))); });
     const set = (key, read, then = again) => v => { S()[key] = read(v); this.changed(key); then(); }, quiet = () => {};   // quiet: read when it's needed, so nothing to do now
     const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true);
