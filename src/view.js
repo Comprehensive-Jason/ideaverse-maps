@@ -232,8 +232,9 @@ export async function mountInto(owner, el, opts) {
     resource: (link, from) => { if (!link) return null; const f = app.metadataCache.getFirstLinkpathDest(link, from || "") || app.vault.getAbstractFileByPath(normalizePath(link)); return f instanceof TFile ? app.vault.getResourcePath(f) : null; },
     // Show the way home: the note it heads for by default (Settings), if one is set
     wayHome: () => plugin.settings.wayHome || (plugin.settings.homeNotes || []).find(h => !isTag(h)) || "",
-    // Sensemakers: the folders and #tags you gave each role (Settings → Sensemakers)
-    senseRoles: () => { const s = plugin.settings; return { projects: s.senseProjects || [], sources: s.senseSources || [], daily: s.senseDaily || [], inbox: s.senseInbox || [] }; },
+    // Sensemakers: how your tags and folders lean, and how strongly each kind of clue counts (Settings → Sensemakers; read by sense.js)
+    sense: () => plugin.settings,
+    onSense: cb => { plugin.resense.add(cb); events.register(() => plugin.resense.delete(cb)); },
     // status tags: last tag levels (🟥, done) that nested-tag groups fold into the tag above them
     statusTags: () => plugin.settings.statusTags || [],
     // folder colors: "folder: #hex" lines (Settings → Folder colors)
