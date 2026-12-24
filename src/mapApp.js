@@ -5822,9 +5822,9 @@ function drawContrails(){ if (!CTRON || !CTR.length) return; const now = perform
 // on the map looks the same and follows the map's theme (Obsidian's follows Obsidian's).
 const HTIP = true;
 if (HTIP) { const tipEl = root.createDiv({ cls: "ivm-htip" }); tipEl.hidden = true; let tT = 0;
-  const SEL = "header button, header [role=button], header .chip, .zoom button, #animdock button, #animdock input, #animdock label, #trail button, .trtab, .htab, .ckeject";
+  const SEL = "header button, header [role=button], header .chip, .zoom button, #animdock button, #animdock input, #animdock label, #trail button, .trtab, .htab, .ckeject, .tgrip";
   const NOTIP = ".acol, #legtab, #anitab, #legclose";   /* named on screen already: no hint at all (see below) */
-  let srN = 0;
+  let srN = 0, px_ = 0;   /* the pointer: the trail's grip runs the whole width, so its hint shows where you are on it */
   // only the toolbar's own buttons: the menus that drop from it (the maps menu's descriptions, the Display list…) keep their labels as they were (0.8.66)
   const conv = el => { if (!(el instanceof HTMLElement) || !el.matches(SEL) || el.matches(NOTIP) || el.closest("#vmorepop, .mspop, .pop, [role=dialog], [id$=pop], .popover, #mapopts")) return; const l = el.getAttribute("aria-label") || el.getAttribute("title"); if (!l) return;
     el.removeAttribute("aria-label"); el.removeAttribute("title"); el.dataset.tip = l;
@@ -5832,14 +5832,16 @@ if (HTIP) { const tipEl = root.createDiv({ cls: "ivm-htip" }); tipEl.hidden = tr
     if (/^(INPUT|SELECT)$/.test(el.tagName)) { let sr = el.nextElementSibling; if (!(sr && sr.classList.contains("ivm-sr") && sr.id)) { sr = doc.createElement("span"); sr.className = "ivm-sr"; sr.id = `ivm-sr-${++srN}-${Date.now() % 1e6}`; el.after(sr); }
       if (sr.textContent !== l) sr.setText(l); el.setAttribute("aria-labelledby", sr.id); return; }
     if (el.tagName === "LABEL") { el.setAttribute("aria-description", l); return; }
-    let sr = el.querySelector(":scope > .ivm-sr"); if (!sr) sr = el.createSpan({ cls: "ivm-sr" }); if (sr.textContent !== l) sr.setText(l); };
+    let sr = el.querySelector(":scope > .ivm-sr"); if (!sr) sr = el.createSpan({ cls: "ivm-sr" }); if (sr.textContent !== l) sr.setText(l);
+    if (el.getAttribute("role") === "separator") { if (!sr.id) sr.id = `ivm-sr-${++srN}-${Date.now() % 1e6}`; el.setAttribute("aria-labelledby", sr.id); } };   /* a grip takes no name from what's inside it */
   const all = () => root.querySelectorAll(SEL).forEach(conv); all();
   new MutationObserver(ms => { for (const m of ms) if (m.type === "attributes") conv(m.target); else for (const nd of m.addedNodes) if (nd instanceof HTMLElement) { conv(nd); nd.querySelectorAll && nd.querySelectorAll(SEL).forEach(conv); } })
     .observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-label", "title"] });
   const hide = () => { win.clearTimeout(tT); tipEl.hidden = true; };
-  root.addEventListener("pointerover", e => { const t = e.target instanceof Element ? e.target.closest("[data-tip]") : null; if (!t || !root.contains(t) || t.closest(".ivm-orbs")) return;
+  root.addEventListener("pointermove", e => { px_ = e.clientX; }, { passive: true });
+  root.addEventListener("pointerover", e => { px_ = e.clientX; const t = e.target instanceof Element ? e.target.closest("[data-tip]") : null; if (!t || !root.contains(t) || t.closest(".ivm-orbs")) return;
     win.clearTimeout(tT); tT = win.setTimeout(() => { if (!t.isConnected) return; const r = t.getBoundingClientRect(), rr = root.getBoundingClientRect(); tipEl.setText(t.dataset.tip || ""); tipEl.hidden = false;
-      const w = tipEl.offsetWidth, h = tipEl.offsetHeight, side = !!t.closest(".zoom"); let x = r.left - rr.left + r.width / 2 - w / 2; x = Math.max(6, Math.min(rr.width - w - 6, x));
+      const w = tipEl.offsetWidth, h = tipEl.offsetHeight, side = !!t.closest(".zoom"), strip = t.matches(".tgrip"); let x = (strip ? px_ : r.left + r.width / 2) - rr.left - w / 2; x = Math.max(6, Math.min(rr.width - w - 6, x));
       // beside the zoom buttons; above what sits along the bottom (the dock, the trail) or has no room under it; below the rest
       const up = !side && (!!t.closest("#animdock, #trail, .trtab") || r.bottom - rr.top + 6 + h > rr.height - 4);
       const y = side ? r.top - rr.top + r.height / 2 - h / 2 : up ? r.top - rr.top - h - 6 : r.bottom - rr.top + 6;
