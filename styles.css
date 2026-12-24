@@ -1895,7 +1895,7 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .ivm main{--lfb0:14px;--tth:39px;--trs:var(--trh,41px);--lfb:calc(max(var(--lfb0), var(--lfb0) + var(--tth) + 8px - var(--trh,41px)) + var(--trs))}
 .ivm.trshow:not(.ivm-land) main{--trs:0px}   /* a phone on its side hides the trail (.ivm-land): it takes no room then */
 .ivm main .legend,.ivm main .legtab{bottom:var(--lfb)}
-.ivm main .legtab.trtab{bottom:var(--lfb0);z-index:40;height:var(--tth);box-sizing:border-box;padding:0 6px;display:flex;align-items:center;justify-content:center}
+.ivm main .legtab.trtab{bottom:var(--lfb0);z-index:5;height:var(--tth);box-sizing:border-box;padding:0 6px;display:flex;align-items:center;justify-content:center}   /* over the Starship's canvas (2), behind the open editors (6) as the other tabs are */
 .ivm main .legtab.trtab svg{width:13px;height:13px;display:block}   /* the chevron alone, no name: the tab keeps the Legend tab's width */
 .ivm .trtab[hidden]{display:none}
 .ivm #animdock{bottom:var(--lfb);max-height:calc(100% - var(--lfb) - 14px)}
@@ -1903,6 +1903,12 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
    and at least their old 42px over the pane's bottom, clear of the status bar (--rfb0); the edge tabs take their share of the whole height, main and trail together */
 .ivm main{--rfb0:14px;--trk:calc(var(--trh,41px) - var(--trs));--rfb:calc(max(var(--rfb0), 14px + var(--trh,41px)) - var(--trk))}
 body:not(.is-mobile) .ivm main{--rfb0:42px}
+/* the primary note open: the left stack lines up along its right edge, clear of it (leftEdge in mapApp.js sets --edl and --edw), and what its tabs open opens there too (fork) */
+.ivm main.edopen .legtab{left:var(--edl)}
+.ivm main.edopen .legend{left:calc(14px + var(--edl));max-width:var(--edw);box-sizing:border-box}
+.ivm .app main.edopen #animdock{left:calc(14px + var(--edl));right:auto;width:max-content;max-width:min(430px,var(--edw));bottom:var(--anb);max-height:calc(100% - var(--anb) - 14px)}   /* in line with the Legend, and where its own tab was: above the Legend or its tab, so it covers neither */
+.ivm main.edover :is(.legend,#animdock){z-index:7}   /* no room short of an open Links or Recents (6): on top of it, not showing through it */
+.ivm main.edtight :is(.legtab,.legend,#animdock){visibility:hidden}
 .ivm.ivm-land main{--rfb:var(--rfb0)}   /* no trail there, so no room to keep for it */
 .ivm main .zoom,body:not(.is-mobile) .ivm main .zoom,body:not(.is-mobile) .ivm main.has-drawer .zoom{bottom:var(--rfb)}
 .ivm main .dtab.rectab{top:calc(.16*(100% + var(--trk)))}
