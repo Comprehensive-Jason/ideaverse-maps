@@ -29,11 +29,11 @@ export function openSavedViews(plugin) {
       if (was !== null || await vault.adapter.exists(path)) return false;
       if (folder !== "/" && !vault.getAbstractFileByPath(normalizePath(folder))) await vault.createFolder(normalizePath(folder));
       await vault.create(path, text); return true; },
-    opened: (folder, old) => { new Notice(`Opened the saved views in ${called(folder)}. The ones you had are still in the views file in ${called(old)}.`, 8000); } });
+    opened: (folder, old) => { new Notice(`Opened the saved views in ${called(folder)}. The ones you had are kept with ${called(old)}: pick that folder again to see them.`, 8000); } });
   const changed = f => { if (!saved.maps.size || !(f instanceof TFile) || f.name !== SAVED_NAME) return;
     if (!plugin.settings.viewsFolder) { plugin.settings.viewsFolder = folderOf(f); void plugin.saveSettings(); } if (f.path === savedPath(plugin)) void saved.sync(); };
   plugin.registerEvent(vault.on("modify", changed)); plugin.registerEvent(vault.on("create", changed));
   plugin.register(() => saved.flush()); return saved; }
 
-/** The folder was changed in Settings: open maps show the views file there. With none there yet, your next save makes it. */
-export function savedFolderSet(plugin) { const path = savedPath(plugin); if (path && plugin.saved.maps.size && plugin.app.vault.getAbstractFileByPath(path) instanceof TFile) void plugin.saved.sync(); }
+/** You picked the folder that keeps the saved views, on a map (now) or in Settings. */
+export function setSavedFolder(plugin, folder, now = false) { plugin.saved.begin(); plugin.settings.viewsFolder = folder; void plugin.saved.choose(now); return plugin.saveSettings("viewsFolder"); }

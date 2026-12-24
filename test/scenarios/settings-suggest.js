@@ -30,12 +30,13 @@ module.exports = async ({ page: main, sleep }) => {
     ['Map image', 'zpic', 'Zoo/Zpic.png', 'planetImage', 'Zoo/Zpic.png', 'Nope.png'], ["Creator's Continent image", 'zpic', 'Zoo/Zpic.png', 'creatorImage', 'Zoo/Zpic.png', 'Nope.png'],
     ['Way home note', 'quokk', 'Quokka', 'wayHome', 'Quokka', 'Nope Note'], ['Saved views folder', 'zoodeep', 'Zoo/Deep', 'viewsFolder', 'Zoo/Deep', 'Nope'], ['Home notes', 'quokk', 'Quokka', 'homeNotes', ['Quokka'], 'Nope Note'],
     ['Map folders and tags', '#zqal', '#zq/alpha', 'mapFolders', null, 'Nope'] ];
+  const left = (name, l) => name === 'Saved views folder' ? l.blur() : null;   // that one is saved once you leave it
   for (const [name, typed, want, key, val, gone] of rows) { await to(name); const l = F(name); if (name === 'Column') await F('Base').fill('Zoo/Zbase.base'); await type(l, typed); const got = await items(want); if (name === 'Archive folder') await shot('one'); if (name === 'Home notes') await shot('list');
     ok(`${name}: "${typed}" offers ${want}`, got.includes(want), got.slice(0, 6)); if (!got.includes(want)) continue;
     await page.evaluate(([i, w]) => { const e = [...document.querySelectorAll(i)].find(x => x.textContent === w); if (e) e.click(); }, [I, want]); await sleep(200);
     ok(`${name}: picked`, val == null ? J(await S(key)) === J([want]) : J(await S(key)) === J(val), await S(key)); const w = await warn(l); ok(`${name}: no warning once picked`, w === '' || (name === 'Folder colors' && /Not a folder and a color/.test(w)), w);
-    if (gone) { await l.fill(gone); ok(`${name}: warns about ${gone}`, (await warn(l) || '').includes(name === 'Folder colors' ? 'Nope' : gone), await warn(l)); if (name === 'Archive folder') await shot('warn'); }
-    await l.fill(''); ok(`${name}: empty, no warning`, (await warn(l)) === '', await warn(l)); }
+    if (gone) { await l.fill(gone); await left(name, l); ok(`${name}: warns about ${gone}`, (await warn(l) || '').includes(name === 'Folder colors' ? 'Nope' : gone), await warn(l)); if (name === 'Archive folder') await shot('warn'); }
+    await l.fill(''); await left(name, l); ok(`${name}: empty, no warning`, (await warn(l)) === '', await warn(l)); }
   // lists: only the line the cursor is in is filled in; a new line offers nothing, so Enter there stays a new line; what's already listed isn't offered again
   await to('Leave out'); const lo = F('Leave out'); await type(lo, 'Zoo/Deep'); await page.keyboard.press('Enter'); ok('a finished line: Enter makes a new line', (await lo.inputValue()) === 'Zoo/Deep\n', await lo.inputValue());
   ok('an empty new line offers nothing', !(await items()).length, await items()); await page.keyboard.press('Enter'); await page.keyboard.type('zoode', { delay: 15 }); ok('a listed folder is not offered again', !(await items()).includes('Zoo/Deep'), await items());
@@ -56,7 +57,7 @@ module.exports = async ({ page: main, sleep }) => {
   for (const [v, w] of [['zebra', ''], ['Zoo/Zebra.md', '']]) { await dn.fill(v); ok(`Way home note takes ${v}`, (await warn(dn)) === w, await warn(dn)); }
   // a property first used while settings are open is offered too
   await main.evaluate(async () => { const f = app.vault.getAbstractFileByPath('Zoo/Twin.md'); await app.vault.modify(f, '---\nzlate: 1\n---\nx'); }); await sleep(2500); await to('Up'); await type(up, 'zlat'); ok('a new property is offered', (await items('zlate')).includes('zlate'), await items()); await main.evaluate(async () => { await app.vault.modify(app.vault.getAbstractFileByPath('Zoo/Twin.md'), 'x'); });
-  await to('Saved views folder'); const vf = F('Saved views folder'); await vf.fill('/'); ok('views folder: / is fine', (await warn(vf)) === '' && (await S('viewsFolder')) === '/', await warn(vf));
+  await to('Saved views folder'); const vf = F('Saved views folder'); await vf.fill('/'); await vf.blur(); ok('views folder: / is fine', (await warn(vf)) === '' && (await S('viewsFolder')) === '/', await warn(vf));
   const mc = F('Map collections'); await to('Collections'); await F('Collections').fill('collections'); await to('Map collections'); await type(mc, 'zco'); { const got = await items('Zcoll'); ok('Map collections offers collections in use', got.includes('Zcoll'), got); } await mc.fill('Maps, Nope'); ok('Map collections: only the missing one that is not a default', (await warn(mc)) === 'Not found in this vault: Nope', await warn(mc));
   await sleep(700); const sel = await main.evaluate(async () => { const d = await app.plugins.plugins['ideaverse-maps'].loadData(); return d.settings.archive; }); ok('saved to disk', sel === 'Zoo/Deep', sel);
   console.log(`slowest list: ${slow} ms`); console.log(bad ? `${bad} FAILED` : 'all ok');

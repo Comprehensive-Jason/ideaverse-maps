@@ -3,7 +3,7 @@ import { DEFAULTS, colorPreview, dateKeys, folderColorMap, isTag, quickNodes, st
 import { BaseQ } from "./baseq.js";
 import { LEAN_MAX, SENSE_DEFAULTS, leanName, readSense, suggestLean } from "./sense.js";
 import { FieldSuggest, VaultNames, notIn } from "./suggest.js";
-import { savedFolderSet } from "./savedfile.js";
+import { setSavedFolder } from "./savedfile.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
 const one = v => { const s = String(v || "").trim(), f = s ? normalizePath(s) : ""; return f === "/" ? "" : f; };   // one folder, its name kept whole (commas too)
@@ -61,9 +61,9 @@ export class MapsSettingTab extends PluginSettingTab {
     const warn = (st, text) => { let el = st.descEl.querySelector(".ivm-miss"); if (!el) el = st.descEl.createDiv({ cls: "ivm-miss mod-warning" }); el.setText(text); };
     const missing = l => l.length ? `Not found in this vault: ${l.join(", ")}` : "";
     // a field that offers choices() as you type (one per entry when it holds a list split by sep), saves with set(text), and shows what check() says is wrong
-    const field = (name, desc, { area, hint, value, set, choices, sep, check, shown }) => row(name, desc, st => { const change = v => { set(v); warn(st, check(st)); };
-      st[area ? "addTextArea" : "addText"](c => { c.setPlaceholder(hint).setValue(value()).onChange(change); new FieldSuggest(this.app, c.inputEl, choices, change, sep); });
-      warn(st, check(st)); return shown && shown(st, () => warn(st, check(st))); });
+    const field = (name, desc, { area, hint, value, set, choices, sep, check, shown, whole }) => row(name, desc, st => { let last = value(), box; const change = v => { last = v; set(v); warn(st, check(st)); }, done = () => { if (box.getValue() !== last) change(box.getValue()); };   // whole: saved once you leave it, press Enter or pick a match, not as you type
+      st[area ? "addTextArea" : "addText"](c => { box = c.setPlaceholder(hint).setValue(value()); if (whole) c.inputEl.addEventListener("change", done); else c.onChange(change); new FieldSuggest(this.app, c.inputEl, choices, change, sep); });
+      warn(st, check(st)); return whole ? done : shown && shown(st, () => warn(st, check(st))); });
     const set = (key, read, then = again) => v => { S()[key] = read(v); this.changed(key); then(); }, quiet = () => {};   // quiet: read when it's needed, so nothing to do now
     const remount = debounce(() => { if (p.remountMaps) p.remountMaps(); }, 1000, true);
     // folders and #tags (a tag counts if it or a tag nested under it is used)
@@ -128,7 +128,7 @@ export class MapsSettingTab extends PluginSettingTab {
         // filled in with the note it heads for now, so it's clear what goes here
         field("Way home note", "The note Display → Show the way home heads for, unless you pick another on the map. A note name (or its path). Left empty, it's your first home note.", { hint: "Home", value: () => S().wayHome || (S().homeNotes || []).find(h => !isTag(h)) || "Home", set: set("wayHome", v => v.trim(), quiet), choices: () => has.notes(),
           check: () => { const w = (S().wayHome || "").replace(/\.md$/i, ""); return missing(w && notIn([w], [...has.noteNames(), ...has.files("md").map(f => f.replace(/\.md$/i, ""))]).length ? [S().wayHome] : []); } }),
-        field("Saved views folder", "The folder that keeps your saved views and tours (one JSON file, updated as you save). Left empty, the map asks before your first save. Use / for the vault root. Your views come along to a new folder; one that already has a views file opens that one instead, and yours stay in the old folder.", { hint: "Folder/path", value: () => S().viewsFolder || "", set: set("viewsFolder", v => v.trim() === "/" ? "/" : one(v), () => savedFolderSet(p)), choices: () => ["/", ...has.folders()],
+        field("Saved views folder", "The folder that keeps your saved views and tours (one JSON file, updated as you save). Left empty, the map asks before your first save. Use / for the vault root. Each folder has its own views: one with no views file starts with a copy of yours, and one that has a file opens that. Pick the old folder again to go back.", { hint: "Folder/path", value: () => S().viewsFolder || "", whole: true, set: v => { const f = v.trim() === "/" ? "/" : one(v); if (f !== (S().viewsFolder || "")) void setSavedFolder(p, f); }, choices: () => ["/", ...has.folders()],
           check: () => S().viewsFolder && S().viewsFolder !== "/" && notIn([S().viewsFolder], has.folders()).length ? `Not found in this vault: ${S().viewsFolder}. Your next save makes it.` : "" }) ]) ];
   }
 

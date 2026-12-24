@@ -1,6 +1,6 @@
 import { BaseQ, NeedThis, Unsupported } from "./baseq.js";
 import { Component, FuzzySuggestModal, ItemView, MarkdownRenderer, MarkdownView, Modal, Notice, Platform, TFile, TFolder, WorkspaceLeaf, WorkspaceTabs, normalizePath } from "obsidian";
-import { savedFolder } from "./savedfile.js";
+import { savedFolder, setSavedFolder } from "./savedfile.js";
 
 // Arena (0.8.41): pick a note for an empty slot, from the notes on the map
 export class NotePicker extends FuzzySuggestModal {
@@ -243,7 +243,7 @@ export async function mountInto(owner, el, opts) {
     pickSavedFolder: async () => {
       const dir = await new Promise(res => new FolderPicker(app, res).open());
       if (!dir) return null;
-      plugin.settings.viewsFolder = dir; await plugin.saveSettings("viewsFolder"); return dir; },
+      await setSavedFolder(plugin, dir, true); return dir; },
     // Capture: a picture or clip saved where the vault keeps attachments (Settings → Files and links), then opened on request
     saveCapture: async (name, buf) => {
       const path = await app.fileManager.getAvailablePathForAttachment(name, (app.workspace.getActiveFile() || {}).path || "");

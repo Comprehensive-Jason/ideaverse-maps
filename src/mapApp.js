@@ -7859,7 +7859,7 @@ $("#vname").addEventListener("input", renderViewList);
 $("#vq").addEventListener("input", renderViewList);
 $("#vdone").onclick = () => closePops();
 $("#vexport").onclick = async e => { e.stopPropagation();   // pick (or move to) the folder that keeps the saved-views file
-  const d = await host.pickSavedFolder(); syncFolderBtn(); if (d && host.saved) void host.saved.sync(); };
+  await host.pickSavedFolder(); syncFolderBtn(); };
 POPS.push(["#viewbtn", "#viewpop", "#viewms", () => { renderViewList(); }]);
 { const t0 = $("#viewpop").querySelector(":scope > .pt"); if (t0) { const hd = doc.createElement("div"); hd.className = "vhd"; t0.before(hd); hd.appendChild(t0);
     hd.classList.add("fhd"); const fa = hd.createSpan({ cls: "facts" }); const vc = $("#vcount"); if (vc) fa.appendChild(vc);
