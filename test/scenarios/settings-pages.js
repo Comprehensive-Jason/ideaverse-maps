@@ -40,9 +40,17 @@ module.exports = async ({ page: main, sleep }) => {
   // another device changed a setting: the open page shows it
   await P(`async p => { const load = p.loadData, d = await p.loadData(); d.settings.archive = 'From elsewhere'; p.loadData = async () => d; try { await p.onExternalSettingsChange(); } finally { p.loadData = load; } }`); await sleep(500);
   ok('a change from another device shows, on the same page', (await f.inputValue()) === 'From elsewhere' && (!pages || !(await names()).includes('Your notes')), [await f.inputValue(), await names()]);
+  // a slow Sync read: the half-second save comes due, and settings close, before the file is in. What you typed and the other device's change both stay
+  for (const how of ['the save comes due', 'settings close']) { await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); if (app.setting.openPagePath) app.setting.openPagePath('ideaverse-maps', ["What's on the map"]); }); await sleep(900);
+    for (const q of main.context().pages()) if (await q.locator('.setting-item-name', { hasText: 'Archive folder' }).count().catch(() => 0)) page = q;
+    const a = page.locator('.setting-item').filter({ has: page.locator('.setting-item-name', { hasText: /^Archive folder$/ }) }).last().locator('input'); await a.click(); await a.fill('Mine ' + how);
+    await P(`(p, s, t) => { const load = p.loadData; p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.exclude = ['Theirs ${how}']; await new Promise(r => setTimeout(r, 1200)); return d; }; void p.onExternalSettingsChange(); }`);
+    if (how === 'settings close') await main.evaluate(() => app.setting.close()); await sleep(2900); const d = await P('async p => { const s = (await p.loadData()).settings; return [s.archive, s.exclude]; }'); ok(`a slow Sync read, ${how}: both changes stay`, J(d) === J(['Mine ' + how, ['Theirs ' + how]]), d); }
   // closing settings right after typing saves it
-  await f.click(); await f.fill('Last word'); await main.evaluate(() => app.setting.close()); await sleep(mob ? 900 : 150);   // a phone slides its settings shut first
-  ok('closing settings saves what you just typed', (await P('async p => (await p.loadData()).settings.archive')) === 'Last word', await P('async p => (await p.loadData()).settings.archive'));
+  await main.evaluate(() => { app.setting.open(); app.setting.openTabById('ideaverse-maps'); if (app.setting.openPagePath) app.setting.openPagePath('ideaverse-maps', ["What's on the map"]); }); await sleep(900); for (const q of main.context().pages()) if (await q.locator('.setting-item-name', { hasText: 'Archive folder' }).count().catch(() => 0)) page = q;
+  { const f = page.locator('.setting-item').filter({ has: page.locator('.setting-item-name', { hasText: /^Archive folder$/ }) }).last().locator('input');
+    await f.click(); await f.fill('Last word'); await main.evaluate(() => app.setting.close()); await sleep(mob ? 900 : 150);   // a phone slides its settings shut first
+  ok('closing settings saves what you just typed', (await P('async p => (await p.loadData()).settings.archive')) === 'Last word', await P('async p => (await p.loadData()).settings.archive')); }
   ok('the color preview stops listening once settings close', (await P('p => p.recolor.size')) === 0, await P('p => p.recolor.size'));
   const mine = errs.filter(e => /ideaverse|duplicate|Settings:/i.test(e)); ok('no errors', !mine.length, mine);
   console.log(bad ? `${bad} FAILED` : 'all ok');

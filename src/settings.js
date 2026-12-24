@@ -24,13 +24,15 @@ export function detectDefaults(app) {
     settings search, and display() draws as one long page on older versions. Obsidian also asks for the list as the plugin loads, before the vault
     is ready, so only a row's render() may read the settings: reading them the first time looks through the vault for defaults. */
 export class MapsSettingTab extends PluginSettingTab {
-  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; this.keep = debounce(() => { void plugin.saveSettings(); }, 400, true); }
+  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; this.keep = debounce(() => this.flush(), 400, true); }
 
   /** A setting you're still typing or dragging: saved once you pause. Until then a Sync read keeps what you just set. */
   changed(key) { (this.plugin.unsavedSettings ||= new Set()).add(key); this.keep(); }
+  /** Save what changed() is waiting on. While a Sync read is under way it stays there: that read merges it, setting by setting, and saves. */
+  flush() { const p = this.plugin; if (p.unsavedSettings && !p.merging) void p.saveSettings(); }
   /** Stop redrawing the color preview when graph view saves its groups. */
   unwatch() { if (this.onGroups) this.plugin.recolor.delete(this.onGroups); this.onGroups = null; }
-  hide() { this.unwatch(); if (this.plugin.unsavedSettings) this.keep.run(); super.hide(); }
+  hide() { this.unwatch(); this.flush(); super.hide(); }
 
   /** Obsidian calls this each time it thinks data.json changed outside the app, and the plugin's own quick saves can look like that. Drawing the
       tab again takes the field you're typing in away, so it's done only when redraw() says the settings really changed. */
