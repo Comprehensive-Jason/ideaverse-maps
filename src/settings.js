@@ -1,5 +1,6 @@
-import { PluginSettingTab, Setting, TFolder, debounce, normalizePath } from "obsidian";
+import { AbstractInputSuggest, PluginSettingTab, Setting, TFile, TFolder, debounce, normalizePath, prepareFuzzySearch, renderResults, sortSearchResults } from "obsidian";
 import { DEFAULTS, dateKeys, isTag } from "./scan.js";
+import { BaseQ } from "./baseq.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
 
@@ -11,6 +12,15 @@ export function detectDefaults(app) {
     homeNotes: ["Home", "Home Base", "Home Pro"].filter(h => names.has(h.toLowerCase())),
     mapFolders: folders.filter(f => f.name.toLowerCase() === "maps").map(f => f.path),
   };
+}
+
+/** Choices offered under a text field as you type. choices() gives them all; pick(text) hears the one chosen. */
+class FieldSuggest extends AbstractInputSuggest {
+  constructor(app, inputEl, choices, pick) { super(app, inputEl); this.choices = choices; this.onSelect(x => { this.setValue(x.text); this.close(); pick(x.text); }); }
+  async getSuggestions(q) { q = q.trim(); const all = await this.choices() || [];
+    if (!q || all.includes(q)) return all.map(text => ({ text, match: { score: 0, matches: [] } }));   // empty, or one already picked: offer them all
+    const find = prepareFuzzySearch(q), out = all.map(text => ({ text, match: find(text) })).filter(x => x.match); sortSearchResults(out); return out; }
+  renderSuggestion(x, el) { renderResults(el, x.text, x.match); }
 }
 
 export class MapsSettingTab extends PluginSettingTab {
@@ -76,10 +86,20 @@ export class MapsSettingTab extends PluginSettingTab {
         .onChange(async v => { s.folderColors = v.split("\n").map(x => x.trim()).filter(Boolean); await p.saveSettings(); remount(); })); }
 
     new Setting(containerEl).setName("Emoji labels").setHeading();
-    new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.")
-      .addText(t => t.setPlaceholder("Atlas/Bases/Recents.base").setValue(s.emojiBase || "").onChange(async v => { s.emojiBase = v.trim(); await p.saveSettings(); }));
-    new Setting(containerEl).setName("Column").setDesc("The column to read, like formula.✨ or a property name. Empty: the first column of the base's first view.")
-      .addText(t => t.setPlaceholder("formula.✨").setValue(s.emojiCol || "").onChange(async v => { s.emojiCol = v.trim(); await p.saveSettings(); }));
+    const bases = () => this.app.vault.getFiles().filter(f => f.extension === "base");
+    const cols = async () => { const f = s.emojiBase ? null : bases().find(x => x.basename.toLowerCase() === "recents"), path = s.emojiBase || (f ? f.path : "");   // the base the map will read
+      return path ? await (p.baseQ || (p.baseQ = new BaseQ(this.app))).columns(path) : null; };
+    const baseSt = new Setting(containerEl).setName("Base").setDesc("A base with a column of emojis per note (a formula that picks one by folder, say). Linear Calendar can show them beside the dots. Empty: a base called Recents, if there is one.");
+    const baseMiss = baseSt.descEl.createDiv({ cls: "ivm-miss mod-warning" }), setBase = async v => { s.emojiBase = v.trim(); checkBase(); void checkCol(); await p.saveSettings(); };
+    const checkBase = () => baseMiss.setText(s.emojiBase && !(this.app.vault.getAbstractFileByPath(s.emojiBase) instanceof TFile) ? `Not found in this vault: ${s.emojiBase}` : "");
+    baseSt.addText(t => { t.setPlaceholder("Atlas/Bases/Recents.base").setValue(s.emojiBase || "").onChange(setBase);
+      new FieldSuggest(this.app, t.inputEl, () => bases().map(f => f.path).sort((a, b) => a.localeCompare(b)), v => { void setBase(v); }); });
+    const colSt = new Setting(containerEl).setName("Column").setDesc("The column to read, like formula.✨ or a property name. Empty: the first column of the base's first view.");
+    const colMiss = colSt.descEl.createDiv({ cls: "ivm-miss mod-warning" }), setCol = async v => { s.emojiCol = v.trim(); void checkCol(); await p.saveSettings(); };
+    // a plain name may be any property, in the base or not; only a formula. (or file. or note.) name can be known to be wrong
+    const checkCol = async () => { const all = await cols(), c = s.emojiCol || ""; colMiss.setText(all && /^(formula|file|note)\./.test(c) && !all.includes(c) ? `Not a column the maps can read in this base: ${c}` : ""); };
+    colSt.addText(t => { t.setPlaceholder("formula.✨").setValue(s.emojiCol || "").onChange(setCol); new FieldSuggest(this.app, t.inputEl, cols, v => { void setCol(v); }); });
+    checkBase(); void checkCol();
 
     new Setting(containerEl).setName("Property names").setHeading();
     // the names this vault uses for up, related, collections and rank (any capitalization; a note may use any name in a list)
