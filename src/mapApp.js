@@ -5605,7 +5605,21 @@ let HUDCOL = pref("iv-hudcol", false) === true, HUDPV = pref("iv-hudpv", false) 
 function hudTab(nLinks){ if (!HUDTAB) { HUDTAB = $("#main").createEl("button", { cls: "dtab hudtab", attr: { type: "button", "aria-label": "Show the links", title: "Show the links" } }); HUDTAB.hidden = true;
     HUDTAB.addEventListener("pointerdown", e => e.stopPropagation()); HUDTAB.onclick = e => { e.stopPropagation(); hudCol(false); }; }
   const on_ = HUDCOL && nLinks > 0; HUDTAB.hidden = !on_; if (on_) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px" }); }   /* at the map's right edge, beside the note panel */ if (on_) { const t_ = `Links · ${nLinks}`; if (HUDTAB.textContent !== t_) HUDTAB.setText(t_);
-    HUDTAB.setCssProps({ "--zmh": root.querySelector(".zoom").offsetHeight + "px", "--hth": HUDTAB.offsetHeight + "px" }); } }   /* its height and the zoom buttons', so it stays above them */
+    HUDTAB.setCssProps({ "--zmh": root.querySelector(".zoom").offsetHeight + "px", "--hth": HUDTAB.offsetHeight + "px" }); } stackTabs(); }   /* its height and the zoom buttons', so it stays above them */
+/* the right edge's tucked tabs in one stack (fork): Recents where it always sat, Links 6px under it, then the support note's tab.
+   A panel that's open keeps its tab's slot, so Links' tab doesn't jump as Recents opens or tucks. They never overlap: in a short pane
+   each tab gets only the room left above the zoom buttons, its name cut short (at least 40px) */
+let STK = "";
+const STKH = { r: 83, h: 100 };
+function stackTabs(){ const M = $("#main"), et = root.querySelector(".edtab-right"), zm = root.querySelector(".zoom"); if (!M || !RECTAB || !HUDTAB) return;
+  const vis_ = el => !!el && !el.hidden, Hm = M.clientHeight + (($("#trail") || {}).offsetHeight || 0), lim = zm && zm.offsetHeight ? zm.offsetTop - 8 : M.clientHeight - 8;
+  const nat = el => el.scrollHeight + el.offsetHeight - el.clientHeight;   /* its whole height, even while cut short: the text and the borders */
+  if (vis_(RECTAB) && RECTAB.offsetHeight) STKH.r = nat(RECTAB); if (vis_(HUDTAB) && HUDTAB.offsetHeight) STKH.h = nat(HUDTAB);
+  const rT = Math.max(44, Math.min(Math.round(.16 * Hm - STKH.r / 2), lim - STKH.r)), rH = Math.max(40, lim - rT);
+  const hT = rT + (vis_(RECTAB) || vis_(RECEL) ? Math.min(STKH.r, rH) + 6 : 0), hH = Math.max(40, lim - hT);
+  const eT = hT + (vis_(HUDTAB) || vis_(LKEL) ? Math.min(STKH.h, hH) + 6 : 0), eH = Math.max(40, lim - eT);
+  const key = [rT, hT, eT, rH, hH, eH].join(); if (key === STK) return; STK = key;
+  for (const [el, t_, h_] of [[RECTAB, rT, rH], [HUDTAB, hT, hH], [et, eT, eH]]) if (el) { el.classList.add("stk"); el.setCssProps({ "--stt": t_ + "px", "--stm": h_ + "px" }); } }
 function hudCol(c){ HUDCOL = c; save("iv-hudcol", c); draw(); try { RECKEY = ""; recSync(); } catch (_) { /* not built yet */ } }
 let SHIPPV = false;   /* the Starship reads ⌘ from the hover itself: its flight keys keep the key from the map (0.9.119) */
 function hudPv(j, x, y, force){ if (j < 0 && typeof RECHV !== "undefined" && RECHV >= 0 && (CMDK || HUDPV || SHIPPV)) return;   /* a Recents row is showing its preview: the map's redraws leave it be */
@@ -6219,7 +6233,7 @@ function makeEd(kind){
   const tab = side ? $("#main").createEl("button", { cls: "dtab edtab edtab-" + kind, attr: { "aria-label": "Show the editor", title: "Show the editor" } }) : null; if (tab) tab.hidden = true;
   const o = { kind, el, nav, strip, drop, open_: "", sub_: "", ed: null, path: null, key: "", pb, col: side && pref("iv-edcol-" + kind, false) === true,
     tabSync(){ if (!tab) return; const on = o.col && !!o.path; tab.hidden = !on; if (!on) return; const nm = t.textContent || "";
-      tab.setText((kind === "left" ? "›  " : "‹  ") + (nm.length > 40 ? nm.slice(0, 39) + "…" : nm)); if (kind === "right") tab.style.right = sideW() + "px"; },
+      tab.setText((kind === "left" ? "›  " : "‹  ") + (nm.length > 40 ? nm.slice(0, 39) + "…" : nm)); if (kind === "right") tab.style.right = sideW() + "px"; if (kind === "right") stackTabs(); },
     collapse(c){ o.col = c; save("iv-edcol-" + kind, c); if (o.path) { el.hidden = c; o.key = ""; o.place(); } o.tabSync(); edFree(); if (!c && o.ed) { o.ed.resize(); } draw(); },
     place(){ o.tabSync(); if (el.hidden) return; const r = edRect(kind), c = cv.getBoundingClientRect(), pr = (el.offsetParent || el.parentElement).getBoundingClientRect(), key = [r.x, r.y, r.w, r.h, c.left - pr.left, c.top - pr.top].join(); if (key === o.key) return; o.key = key;
       el.style.left = (c.left - pr.left + r.x) + "px"; el.style.top = (c.top - pr.top + r.y) + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px"; if (o.ed) o.ed.resize(); },

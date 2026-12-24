@@ -2528,3 +2528,5 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm .ckany .ckkey{white-space:normal}
 .ivm .ckany .ckkey kbd{flex:none}
 }
+/* the right edge's tucked tabs stack (fork): Recents, Links right under it, the support note's tab below; stackTabs() sets each top */
+.ivm main .dtab.stk{top:var(--stt);transform:none;max-height:min(calc(.22*(100% + var(--trk))), var(--stm,100%))}
