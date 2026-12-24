@@ -1718,7 +1718,7 @@ body.ivm-linkcolors [data-ivk="prop"],body.ivm-linkcolors [data-ivk="prop"] *{co
 /* Recents (0.8.237): a tab on the map's right edge, above the Links tab, and the small panel it opens */
 .ivm .dtab.rectab{top:30%;right:var(--hr,0px)}
 .ivm .dtab.rectab[hidden]{display:none}
-.ivm .ivm-recents{position:absolute;top:50px;padding:14px 6px 22px 0;right:max(var(--hr,0px) + 14px, 52px);z-index:6;width:max-content;max-width:340px;max-height:calc(100% - 120px);display:flex;flex-direction:column;overflow:visible;filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}
+.ivm .ivm-recents{position:absolute;top:50px;padding:14px 6px 22px 0;right:calc(var(--hr,0px) + 30px);z-index:6;width:max-content;max-width:340px;max-height:calc(100% - 120px);display:flex;flex-direction:column;overflow:visible;filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}
 /* the curved background: an SVG shape behind the rows (0.8.240) */
 .ivm .ivm-recents > svg.rcbg{position:absolute;inset:0;pointer-events:none}
 .ivm .ivm-recents > svg.rcbg path{fill:color-mix(in srgb,var(--bg) var(--rcop,90%),transparent);stroke:var(--line);stroke-width:1}
@@ -2220,6 +2220,8 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .ivm .ivm-hologrip[hidden]{display:none}
 /* dragging a title bar onto the other note (0.9.42) */
 body.ivm-grabbing,body.ivm-grabbing *{cursor:grabbing}
+.ivm[data-view="cockpit"] .ivm-recents{right:calc(var(--hr,0px) + 14px)}
+.ivm .zoom.overhud{z-index:7}   /* beside an open Recents or Links, the zoom buttons stay on top, so a click there is never the panel's */
 /* the Links HUD's search (0.9.51): a faint magnifier after the count, a slim field in the header (its margins give back its height, so the header stays as tall and the rows stay put) */
 .ivm .rch.lkh .rct{flex:none}
 .ivm .rch.lkh .lksp{flex:1}

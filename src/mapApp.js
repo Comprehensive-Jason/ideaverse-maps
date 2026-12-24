@@ -5632,7 +5632,7 @@ const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => 
 function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); const on = RECON && !isPhone() && (view === "cockpit" || edOn()); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
-  RECTAB.hidden = !on || recIsOpen(); RECEL.hidden = !recShow; LKEL.hidden = !lkShow;
+  RECTAB.hidden = !on || recIsOpen(); RECEL.hidden = !recShow; LKEL.hidden = !lkShow; root.querySelector(".zoom").classList.toggle("overhud", (recShow || lkShow) && !R_ && view !== "cockpit");
   for (const P of [RECTAB, RECEL, LKEL]) P.setCssProps({ "--hr": R_ + "px" }); root.setCssProps({ "--rcop": RECOP + "%" }); root.classList.toggle("tabclr", TABCLR);   /* the HUD tabs share the panels' opacity (0.8.304), when See-through tabs is on */
   /* where they sit: Recents alone near the top; with Links, a little lower, out of the corner. Links always in the same slot, just under where Recents
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
@@ -5742,7 +5742,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
 /* lay one HUD panel on the shared arc (0.8.287): the arc belongs to the map, centered on its height, so Recents and Links ride one curve. Each row shifts and tilts with it;
    the panel's edges follow the rows (top parallel to the header, bottom under the last row in view), with a hairline divider under the header */
 function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
-  const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, Hm = $("#main").clientHeight || h, m = 4, f = v => v.toFixed(1);
+  const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, edge = Math.max(0, $("#main").clientWidth - P.offsetLeft - P.offsetWidth - (parseFloat(P.style.getPropertyValue("--hr")) || 0)), Hm = $("#main").clientHeight || h, m = 4, f = v => v.toFixed(1);
   const Rr = Math.max(Hm, 520) * .62, s3 = y => { const u = Math.max(-1, Math.min(1, (y + oy - Hm / 2) / Rr)); return 90 * (1 - Math.sqrt(1 - u * u)); }, s3Max = Math.max(s3(-oy), s3(Hm - oy));
   const rowsAll = [...box.querySelectorAll(".rcr, .lkg")], inV = q => q.bottom > bxr.top + 2 && q.top < bxr.bottom - 2; for (const rr of rowsAll) rr.setCssProps({ "--rx": "0px", "--rr": "0rad" });
   for (const rr of rowsAll) { const q = rr.getBoundingClientRect(); if (!q.height) continue; const cy_ = q.top + q.height / 2 - pr.top, dy = 4, sl = (s3(cy_ + dy) - s3(cy_ - dy)) / (2 * dy) * .6;
@@ -5762,7 +5762,8 @@ function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clien
   let d = `M${f(xl(yTL))} ${f(yTL)} L${f(xrr(yTR))} ${f(yTR)}`; for (let y = yTR; y <= yBR; y += 6) d += ` L${f(xrr(y))} ${f(y)}`;
   d += ` L${f(xrr(yBR))} ${f(yBR)} L${f(xl(yBL))} ${f(yBL)}`; for (let y = yBL; y >= yTL; y -= 6) d += ` L${f(xl(y))} ${f(y)}`; d += " Z";
   /* the divider sits on the list's top edge, so rows scrolled up go under it, never into the header (0.8.287) */
-  const dR = solve(hx, bt + 1, aT, xrr), dL = solve(hx, bt + 1, aT, xl), dv = `M${f(xl(dL) + 1)} ${f(dL)} L${f(xrr(dR) - 1)} ${f(dR)}`;
+  /* on a map it runs on to the edge the panel hangs from, so the panel reads as joined to it (fork) */
+  const dR = solve(hx, bt + 1, aT, xrr), dX = view === "cockpit" ? xrr(dR) - 1 : w + edge, dL = solve(hx, bt + 1, aT, xl), dv = `M${f(xl(dL) + 1)} ${f(dL)} L${f(dX)} ${f(lineY(hx, bt + 1, aT, dX))}`;
   let sv = P.querySelector(":scope > svg.rcbg"); if (!sv) { sv = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.setAttribute("class", "rcbg"); sv.setAttribute("aria-hidden", "true"); P.prepend(sv); }
   sv.setAttribute("width", String(w)); sv.setAttribute("height", String(h)); sv.setAttribute("viewBox", `0 0 ${w} ${h}`); sv.empty();
   const pa = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pa.setAttribute("d", d); sv.appendChild(pa);
