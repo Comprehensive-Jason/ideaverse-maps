@@ -382,7 +382,7 @@
 .ivm .zoom button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg);cursor:pointer;font:500 16px var(--mono)}
 .ivm .legend{transition:transform .25s ease, opacity .2s ease}
 .ivm .legend.collapsed{transform:translateX(calc(-100% - 24px));opacity:0;pointer-events:none}
-.ivm .legend .lh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 2px;font:var(--ttl-f);letter-spacing:var(--ttl-ls);text-transform:uppercase;color:var(--ttl-c)}
+.ivm .legend .lh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 2px;padding-bottom:6px;border-bottom:1px solid var(--line);font:var(--ttl-f);letter-spacing:var(--ttl-ls);text-transform:uppercase;color:var(--ttl-c)}
 .ivm .legend .lc{display:grid;place-items:center}
 .ivm .legtab{position:absolute;left:0;bottom:14px;z-index:2;writing-mode:vertical-rl;transform:rotate(180deg);font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--line);border-right:0;border-radius:0 0 0 0;border-top-left-radius:8px;border-bottom-left-radius:8px;padding:12px 6px;cursor:pointer}
 .ivm .legtab:hover{color:var(--ink);border-color:var(--ink)}
