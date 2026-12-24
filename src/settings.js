@@ -28,8 +28,8 @@ export class MapsSettingTab extends PluginSettingTab {
 
   /** A setting you're still typing or dragging: saved once you pause. Until then a Sync read keeps what you just set. */
   changed(key) { (this.plugin.unsavedSettings ||= new Set()).add(key); this.keep(); }
-  /** Save what changed() is waiting on. During a Sync read it's queued instead: the read merges it, setting by setting, or the queue saves it afterwards. */
-  flush() { const p = this.plugin; if (!p.unsavedSettings) return; if (p.merging) p.queueSave(); else void p.saveSettings(); }
+  /** Save what changed() is waiting on. */
+  flush() { if (this.plugin.unsavedSettings) void this.plugin.saveSettings(); }
   /** Stop redrawing the color preview when graph view saves its groups. */
   unwatch() { if (this.onGroups) this.plugin.recolor.delete(this.onGroups); this.onGroups = null; }
   hide() { this.unwatch(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
@@ -52,7 +52,7 @@ export class MapsSettingTab extends PluginSettingTab {
 
   getSettingDefinitions() {
     const p = this.plugin, S = () => p.settings, now = { chips: () => {}, colors: () => {} };   // now: redraw the color preview and Folder colors' warning, while they're shown
-    const again = () => { p.setDirty(); p.graph = null; now.chips(); now.colors(); }, save = async () => { await p.saveSettings(); again(); };
+    const again = () => { p.setDirty(); p.graph = null; now.chips(); now.colors(); }, save = async key => { await p.saveSettings(key); again(); };
     const has = new VaultNames(this.app);
     const row = (name, desc, render) => ({ name, desc, render: st => { const off = render(st); return typeof off === "function" ? off : undefined; } });   // render may return what to do when the row goes away
     const page = (name, desc, items) => ({ type: "page", name, desc, items }), group = (heading, items) => ({ type: "group", heading, items });
@@ -75,7 +75,7 @@ export class MapsSettingTab extends PluginSettingTab {
     const props = (name, desc, key, def, { hint, now, then, numbers } = {}) => field(name, desc, { hint: hint || def.join(", "), value: () => (now ? now() : S()[key] && S()[key].length ? S()[key] : def).join(", "),
       set: set(key, v => { const l = words(v); return l.length ? l : def; }, then), choices: () => has.props(numbers), sep: COMMAS, check: () => missing(notIn(S()[key] || [], [...has.props(), ...def, ...(DEFAULTS[key] || [])])) });
     const fileOne = (name, desc, key, hint, ...ext) => field(name, desc, { hint, value: () => S()[key] || "", set: set(key, one, quiet), choices: () => has.files(...ext), check: () => missing(S()[key] && !has.isFile(S()[key]) ? [S()[key]] : []) });
-    const toggle = (name, desc, value, key) => row(name, desc, st => { st.addToggle(t => t.setValue(value()).onChange(async v => { S()[key] = v; await save(); })); });
+    const toggle = (name, desc, value, key) => row(name, desc, st => { st.addToggle(t => t.setValue(value()).onChange(async v => { S()[key] = v; await save(key); })); });
 
     const onMap = page("What's on the map", "Folders and tags to leave out, main folders, and dates.", [
       folderList("Leave out", "Folders or #tags left off the map entirely (templates, system folders).", "exclude"),
@@ -122,7 +122,7 @@ export class MapsSettingTab extends PluginSettingTab {
       row("Rescan", "Changes here take effect on the next scan. The map also offers a rescan when notes change.", st => { st.addButton(b => b.setButtonText("Rescan now").setCta().onClick(() => { void p.rescan(); })); }),
       row("New tab", "Where Ctrl-click (⌘-click on a Mac) and middle-click on a note open it. It opens in the background when “Always focus new tabs” is off in the editor settings.", st => {
         st.addDropdown(d => d.addOptions({ left: "Left sidebar, top", "left-bottom": "Left sidebar, bottom", right: "Right sidebar, top", "right-bottom": "Right sidebar, bottom", main: "Main window" })
-          .setValue(S().newTabWhere || "left").onChange(async v => { S().newTabWhere = v; await p.saveSettings(); })); }),
+          .setValue(S().newTabWhere || "left").onChange(async v => { S().newTabWhere = v; await p.saveSettings("newTabWhere"); })); }),
       group("Your notes", [onMap, levels, names]), group("The maps", [looks, sense, planet]), group("Finding your way", [
         // filled in with the note it heads for now, so it's clear what goes here
         field("Way home note", "The note Display → Show the way home heads for, unless you pick another on the map. A note name (or its path). Left empty, it's your first home note.", { hint: "Home", value: () => S().wayHome || (S().homeNotes || []).find(h => !isTag(h)) || "Home", set: set("wayHome", v => v.trim(), quiet), choices: () => has.notes(),
@@ -154,7 +154,7 @@ export class MapsSettingTab extends PluginSettingTab {
         if (byG && g.skipped.length) line(box, "", `Skipped, because the maps can't read these searches: ${g.skipped.join("; ")}`).addClass("mod-warning"); };
       this.unwatch(); this.onGroups = preview; p.recolor.add(preview);   // graph view saved its groups: show them right away
       st.addDropdown(d => d.addOption("folder", "Folder").addOption("graph", "Graph view groups").setValue(s().colorBy === "graph" ? "graph" : "folder")
-        .onChange(async v => { s().colorBy = v; await p.saveSettings(); p.recolorMaps(); }));
+        .onChange(async v => { s().colorBy = v; await p.saveSettings("colorBy"); p.recolorMaps(); }));
       preview(); return () => { this.unwatch(); now.chips = () => {}; }; } };
   }
 

@@ -253,7 +253,8 @@ export async function mountInto(owner, el, opts) {
       if (!path) return { err: "Pick a base for emoji labels in Settings" };
       try { const r = await q.column(path, st.emojiCol || ""); return r.err ? { err: r.err, path } : { map: r.map, path, col: r.col }; } catch (e) { return { err: String(e && e.message || e), path }; } },
     // the views file's folder is a plugin setting, which another device may not have:
-    // with no folder set, adopt the folder of a views file already in the vault (the newest, if there are several)
+    // with no folder set, adopt the folder of a views file already in the vault (the newest, if there are several);
+    // saved without naming the setting, so a folder picked on another device wins over this guess
     savedFolder: () => { const st = plugin.settings; if (!st.viewsFolder) { const fs = app.vault.getFiles().filter(f => f.name === SAVED_NAME).sort((a, b) => b.stat.mtime - a.stat.mtime);
         if (fs.length) { st.viewsFolder = fs[0].parent && fs[0].parent.path !== "/" ? fs[0].parent.path : "/"; void plugin.saveSettings(); } }
       return st.viewsFolder || null; },
@@ -264,7 +265,7 @@ export async function mountInto(owner, el, opts) {
     pickSavedFolder: async () => {
       const dir = await new Promise(res => new FolderPicker(app, res).open());
       if (!dir) return null;
-      plugin.settings.viewsFolder = dir; await plugin.saveSettings(); return dir; },
+      plugin.settings.viewsFolder = dir; await plugin.saveSettings("viewsFolder"); return dir; },
     readSaved: async () => { const f = app.vault.getAbstractFileByPath(savedPath()); return f instanceof TFile ? await app.vault.read(f) : null; },
     writeSaved: async text => { if (opts.embed) return null;   // a map embedded in a note reads the views file, never writes it
       const path = savedPath(); if (!path) return null;
