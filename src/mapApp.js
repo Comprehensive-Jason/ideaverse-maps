@@ -5904,22 +5904,32 @@ function drawContrails(){ if (!CTRON || !CTR.length) return; const now = perform
 
 // Hover labels (0.8.50). Obsidian draws its own tooltip for anything with an
 // aria-label, so the toolbar's and zoom buttons' labels move to data-tip (and a hidden span, for screen readers) and one small label of ours shows
-// on hover. To go back to Obsidian's tooltips, set HTIP to false.
+// on hover. To go back to Obsidian's tooltips, set HTIP to false. The Animations dock, the trail and the map's own edge buttons use it too, so every hint
+// on the map looks the same and follows the map's theme (Obsidian's follows Obsidian's).
 const HTIP = true;
 if (HTIP) { const tipEl = root.createDiv({ cls: "ivm-htip" }); tipEl.hidden = true; let tT = 0;
-  const SEL = "header button, header [role=button], header .chip, .zoom button";
+  const SEL = "header button, header [role=button], header .chip, .zoom button, #animdock button, #animdock input, #animdock label, #trail button, .trtab, .htab, .ckeject";
+  const NOTIP = ".acol, #legtab, #anitab, #legclose";   /* named on screen already: no hint at all (see below) */
+  let srN = 0;
   // only the toolbar's own buttons: the menus that drop from it (the maps menu's descriptions, the Display list…) keep their labels as they were (0.8.66)
-  const conv = el => { if (!(el instanceof HTMLElement) || !el.matches(SEL) || el.closest("#vmorepop, .mspop, .pop, [role=dialog], [id$=pop], .popover, #mapopts")) return; const l = el.getAttribute("aria-label") || el.getAttribute("title"); if (!l) return;
-    el.removeAttribute("aria-label"); el.removeAttribute("title"); el.dataset.tip = l; let sr = el.querySelector(":scope > .ivm-sr"); if (!sr) sr = el.createSpan({ cls: "ivm-sr" }); if (sr.textContent !== l) sr.setText(l); };
+  const conv = el => { if (!(el instanceof HTMLElement) || !el.matches(SEL) || el.matches(NOTIP) || el.closest("#vmorepop, .mspop, .pop, [role=dialog], [id$=pop], .popover, #mapopts")) return; const l = el.getAttribute("aria-label") || el.getAttribute("title"); if (!l) return;
+    el.removeAttribute("aria-label"); el.removeAttribute("title"); el.dataset.tip = l;
+    // screen readers keep the words: a button's become its name (a hidden span inside), a slider's or box's a hidden span beside it, a row's (a label) its description
+    if (/^(INPUT|SELECT)$/.test(el.tagName)) { let sr = el.nextElementSibling; if (!(sr && sr.classList.contains("ivm-sr") && sr.id)) { sr = doc.createElement("span"); sr.className = "ivm-sr"; sr.id = `ivm-sr-${++srN}-${Date.now() % 1e6}`; el.after(sr); }
+      if (sr.textContent !== l) sr.setText(l); el.setAttribute("aria-labelledby", sr.id); return; }
+    if (el.tagName === "LABEL") { el.setAttribute("aria-description", l); return; }
+    let sr = el.querySelector(":scope > .ivm-sr"); if (!sr) sr = el.createSpan({ cls: "ivm-sr" }); if (sr.textContent !== l) sr.setText(l); };
   const all = () => root.querySelectorAll(SEL).forEach(conv); all();
   new MutationObserver(ms => { for (const m of ms) if (m.type === "attributes") conv(m.target); else for (const nd of m.addedNodes) if (nd instanceof HTMLElement) { conv(nd); nd.querySelectorAll && nd.querySelectorAll(SEL).forEach(conv); } })
     .observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-label", "title"] });
   const hide = () => { win.clearTimeout(tT); tipEl.hidden = true; };
   root.addEventListener("pointerover", e => { const t = e.target instanceof Element ? e.target.closest("[data-tip]") : null; if (!t || !root.contains(t) || t.closest(".ivm-orbs")) return;
     win.clearTimeout(tT); tT = win.setTimeout(() => { if (!t.isConnected) return; const r = t.getBoundingClientRect(), rr = root.getBoundingClientRect(); tipEl.setText(t.dataset.tip || ""); tipEl.hidden = false;
-      const w = tipEl.offsetWidth, below = !t.closest(".zoom"); let x = r.left - rr.left + r.width / 2 - w / 2; x = Math.max(6, Math.min(rr.width - w - 6, x));
-      const y = below ? r.bottom - rr.top + 6 : r.top - rr.top + r.height / 2 - tipEl.offsetHeight / 2;
-      tipEl.style.left = Math.round(below ? x : r.left - rr.left - w - 8) + "px"; tipEl.style.top = Math.round(y) + "px"; }, 380); });
+      const w = tipEl.offsetWidth, h = tipEl.offsetHeight, side = !!t.closest(".zoom"); let x = r.left - rr.left + r.width / 2 - w / 2; x = Math.max(6, Math.min(rr.width - w - 6, x));
+      // beside the zoom buttons; above what sits along the bottom (the dock, the trail) or has no room under it; below the rest
+      const up = !side && (!!t.closest("#animdock, #trail, .trtab") || r.bottom - rr.top + 6 + h > rr.height - 4);
+      const y = side ? r.top - rr.top + r.height / 2 - h / 2 : up ? r.top - rr.top - h - 6 : r.bottom - rr.top + 6;
+      tipEl.style.left = Math.round(side ? r.left - rr.left - w - 8 : x) + "px"; tipEl.style.top = Math.round(Math.max(4, y)) + "px"; }, 380); });
   root.addEventListener("pointerout", e => { const t = e.target instanceof Element ? e.target.closest("[data-tip]") : null; if (t && !(e.relatedTarget instanceof Node && t.contains(e.relatedTarget))) hide(); });
   root.addEventListener("pointerdown", hide, true); }
 // Arena (0.8.44): put the note at the centre on the ring, in the next empty slot
@@ -9140,8 +9150,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       onKey(e => { if (e.key === "Escape" && !card.hidden) card.hidden = true; });
       { const kr = DI.p.createEl("button", { cls: "drow kbrow", attr: { type: "button" } }); kr.createSpan({ text: "Keyboard shortcuts" }); kr.createEl("kbd", { text: "?" }); kr.onclick = e => { e.stopPropagation(); closePops(); fillCard(); card.hidden = false; }; }
       // each button's hover hint ends with its key, and keeps it when the hint changes (Play becomes Pause, say)
-      const hint = (el, k_) => { if (!el) return; const add = () => { const l_ = el.getAttribute("aria-label") || el.getAttribute("title") || ""; if (!l_ || l_.endsWith(` (${k_})`)) return; el.setAttribute("aria-label", `${l_.replace(/ \([A-Z/?]\)$/, "")} (${k_})`); };
-        add(); new MutationObserver(add).observe(el, { attributes: true, attributeFilter: ["aria-label", "title"] }); };
+      const hint = (el, k_) => { if (!el) return; const add = () => { const a_ = el.getAttribute("aria-label") || el.getAttribute("title") || "", l_ = a_ || el.dataset.tip || ""; if (!l_ || l_.endsWith(` (${k_})`)) return;
+          const v_ = `${l_.replace(/ \([A-Z/?]\)$/, "")} (${k_})`; if (a_) el.setAttribute("aria-label", v_); else el.dataset.tip = v_; };   /* the hover label's words live in data-tip (HTIP) */
+        add(); new MutationObserver(add).observe(el, { attributes: true, attributeFilter: ["aria-label", "title", "data-tip"] }); };
       for (const [id, k_] of [["#dplay", "O"], ["#pplay", "W"], ["#tlplay", "T"], ["#follownote", "S"], ["#filtbtn", "F"], ["#focusmode", "N"], ["#anitab", "A"], ["#viewbtn", "V"]]) hint($(id), k_);
       onKey(e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const f_ = LK[e.key === "?" ? "?" : e.key.length === 1 ? e.key.toLowerCase() : ""]; if (!f_) return; const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
         if (f_()) e.preventDefault(); }); }
