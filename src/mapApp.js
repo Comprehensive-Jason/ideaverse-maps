@@ -4648,6 +4648,23 @@ function readCss(){ applySfLinks(); const s = win.getComputedStyle(root);
   for (const lv of [5, 4, 3]) for (const [j, ab] of ["a", "b"].entries()) { probe.setCssProps({ "--probe": s.getPropertyValue(`--g${lv}${ab}`).trim() }); GRAD[lv][j] = win.getComputedStyle(probe).color || GRAD[lv][j]; }   // level colors come from the theme
   for (const v of COLORS) { const raw = s.getPropertyValue("--"+v).trim(); probe.setCssProps({ "--probe": raw }); css[v] = win.getComputedStyle(probe).color || raw; } }
 const isPhone = () => (root.clientWidth || win.innerWidth) <= 760;
+/* panels that tuck away slide and fade like the legend: shown, they slide in from their edge; hidden, a copy slides out while the panel itself is
+   hidden at once, so code that reads .hidden never sees a half-closed panel. from: "left", "right" or "down", or a function returning one */
+const SLIDE_OFF = { left: "calc(-100% - 24px) 0", right: "calc(100% + 24px) 0", down: "0 calc(100% + 24px)" };
+function slide(el, hide, from){ if (!el || el.hidden === hide) return;
+  const still = !el.isConnected || win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (hide && !still && el.offsetParent) { const off = SLIDE_OFF[typeof from === "function" ? from() : from] || SLIDE_OFF.left, g = el.cloneNode(true), st = win.getComputedStyle(el);
+    g.querySelectorAll("input[name]").forEach(x => x.removeAttribute("name"));   // a copied radio would uncheck the real one
+    g.inert = true; g.setAttribute("aria-hidden", "true"); g.classList.add("ivm-ghost");
+    if (st.position === "static" || st.position === "relative") g.setCssStyles({ position: "absolute", left: el.offsetLeft + "px", top: el.offsetTop + "px", width: el.offsetWidth + "px", height: el.offsetHeight + "px", margin: "0" });   // in the flow (the trail): lift the copy out so the layout closes up at once
+    const sy = el.scrollTop, sx = el.scrollLeft; el.after(g); g.scrollTop = sy; g.scrollLeft = sx; el.hidden = true;
+    if (el._ivGhost) el._ivGhost.remove(); el._ivGhost = g;
+    const a = g.animate([{ translate: "0 0", opacity: 1 }, { translate: off, opacity: 0 }], { duration: 250, easing: "ease" });
+    a.onfinish = a.oncancel = () => { g.remove(); if (el._ivGhost === g) el._ivGhost = null; }; return; }
+  el.hidden = hide; if (hide || still) return;
+  if (el._ivGhost) { el._ivGhost.remove(); el._ivGhost = null; }
+  const off = SLIDE_OFF[typeof from === "function" ? from() : from] || SLIDE_OFF.left;
+  el.animate([{ translate: off, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 250, easing: "ease" }); }
 // state classes the stylesheet keys off (instead of :has, which is slow to re-match): panel open, legend open, focus bar shown, a clear-× showing
 function syncCls(){ const m = root.querySelector("main"), hd = root.querySelector("header"), a = root.querySelector("aside"), lg = root.querySelector("#legend"), fb = root.querySelector("#focusbar");
   if (m) { m.toggleClass("has-drawer", !!a && !a.hidden); m.toggleClass("legend-open", !!lg && !lg.classList.contains("collapsed")); }
@@ -5632,7 +5649,7 @@ const recIsOpen = () => view === "cockpit" ? RECCK : RECOPEN, recSetOpen = v => 
 function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); const on = RECON && !isPhone() && (view === "cockpit" || edOn()); let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
-  RECTAB.hidden = !on || recIsOpen(); RECEL.hidden = !recShow; LKEL.hidden = !lkShow;
+  RECTAB.hidden = !on || recIsOpen(); slide(RECEL, !recShow, "right"); slide(LKEL, !lkShow, "right");
   for (const P of [RECTAB, RECEL, LKEL]) P.setCssProps({ "--hr": R_ + "px" }); root.setCssProps({ "--rcop": RECOP + "%" }); root.classList.toggle("tabclr", TABCLR);   /* the HUD tabs share the panels' opacity (0.8.304), when See-through tabs is on */
   /* where they sit: Recents alone near the top; with Links, a little lower, out of the corner. Links always in the same slot, just under where Recents
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
@@ -5853,7 +5870,7 @@ root.querySelectorAll("#xmore option").forEach(o => { if (o.value && !axisHas(o.
 $("#alllinks").onclick = e => { showAll = !showAll; e.currentTarget.setAttribute("aria-pressed", String(showAll)); draw(); };
 
 // ---------- drawer ----------
-const drawer = $("#drawer");
+const drawer = $("#drawer"), DRFROM = () => isPhone() ? "down" : "right";
 // the note panel can tuck away to a tab on the right edge (like the legend); the note stays selected
 /* the note panel is retired on a computer (0.8.238): the primary note's strip and score list hold what it held,
    and Focus moved to the strip. It stays on phones, where the primary note editor doesn't open */
@@ -5862,7 +5879,7 @@ let drawerCollapsed = NOPANEL() || pref("iv-dcol", false) === true;
 const dtab = $("#main").createEl("button", { cls: "dtab", attr: { "aria-label": "Show the note panel", title: "Show the note panel" } }); dtab.hidden = true;
 function syncDtab(){ const on = sel >= 0 && drawerCollapsed && !NOPANEL(); dtab.hidden = !on; if (on) dtab.setText("‹  " + (N[sel].title.length > 40 ? N[sel].title.slice(0, 39) + "…" : N[sel].title)); }
 let PANAUTO = false;   // the note panel was tucked away by Edit mode (0.8.38), not by you: it comes back when the editors close
-function setCollapsed(c, auto){ if (NOPANEL()) c = true; ANCHOR_T = performance.now() + 700; drawerCollapsed = c; if (!auto) { save("iv-dcol", c); PANAUTO = false; } if (sel >= 0) { drawer.hidden = c; if (!c) drawer.scrollTop = 0; } syncDtab(); resize(); }
+function setCollapsed(c, auto){ if (NOPANEL()) c = true; ANCHOR_T = performance.now() + 700; drawerCollapsed = c; if (!auto) { save("iv-dcol", c); PANAUTO = false; } if (sel >= 0) { slide(drawer, c, DRFROM); if (!c) drawer.scrollTop = 0; } syncDtab(); resize(); }
 dtab.onclick = () => setCollapsed(false);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function noteList(ids, tag){
@@ -5894,11 +5911,11 @@ function trailCol(c){ const t0 = cv.getBoundingClientRect().top, l0 = cv.getBoun
 function renderTrail(){
   const el = $("#trail");
   if (!TRTAB) { TRTAB = $("#main").createEl("button", { cls: "trtab", attr: { type: "button", "aria-description": "Show the trail" } }); setIcon(TRTAB, "chevron-up"); TRTAB.hidden = true; TRTAB.onclick = e => { e.stopPropagation(); trailCol(false); }; }
-  if (!trail.length && sel < 0) { el.hidden = true; TRTAB.hidden = true; return; }
+  if (!trail.length && sel < 0) { slide(el, true, "down"); TRTAB.hidden = true; return; }
   root.classList.toggle("trhid", !!TRCOL);
-  if (TRCOL) { el.hidden = true; TRTAB.hidden = false; return; } TRTAB.hidden = true;
+  if (TRCOL) { slide(el, true, "down"); TRTAB.hidden = false; return; } TRTAB.hidden = true;
   const items = [...trail]; if (sel >= 0) items.push(sel);
-  el.hidden = false;
+  slide(el, false, "down");
   html(el).v = `<button class="trcol" type="button" aria-description="Tuck the trail away"></button><span class="tl">Trail</span>` + items.map((j, idx) => [j, idx]).reverse().map(([j, idx], pos) => {   // newest on the left, older ones to the right
     const now = idx === items.length - 1 && sel >= 0, off = !baseOK(j);
     return (pos ? `<span class="ar">←</span>` : "") + `<button class="cr${now ? " now" : ""}${off ? " off" : ""}" data-ti="${idx}" title="${esc(N[j].title)}${off ? " (hidden by filters)" : ""}" ${off ? "disabled" : ""}>${lvDot(j)}<span>${esc(N[j].title)}</span></button>`;
@@ -6518,7 +6535,7 @@ function select(i, fromTrail){ if (i !== sel) HUDI = -1;
   if (i >= 0 && sel >= 0 && sel !== i) ctrHop(sel, i);
   if (!fromTrail && i >= 0 && sel >= 0 && sel !== i) { trail.push(sel); if (trail.length > TRAIL_MAX) trail.shift(); }
   sel = i;
-  if (i < 0) { if (!drawer.hidden) { drawer.hidden = true; resize(); } syncDtab(); renderTrail(); draw(); return; }
+  if (i < 0) { if (!drawer.hidden) { slide(drawer, true, DRFROM); resize(); } syncDtab(); renderTrail(); draw(); return; }
   const d = N[i], up = [], down = [], rel = [], prop = [], upl = [], upTo = new Set();
   for (let q = 0; q < EOUT[i].length; q += 2) if (EOUT[i][q+1] === 1) upTo.add(EOUT[i][q]);   // notes named in this note's up property
   for (const j of new Set([...out[i], ...inn[i]])) if (vis[j]) { const kk = EKIND.get(i*n + j); (kk === 4 ? rel : kk === 5 ? prop : kk === 1 ? upl : N[j].level > d.level || (N[j].level === d.level && Y[j] < Y[i]) ? up : down).push(j); }
@@ -6535,7 +6552,7 @@ function select(i, fromTrail){ if (i !== sel) HUDI = -1;
     ${up.length ? `<h5><i style="border-color:var(--up)"></i>Above · ${up.length}</h5>${noteList(up)}` : ""}
     ${down.length ? `<h5><i style="border-color:var(--down)"></i>Below · ${down.length}</h5>${noteList(down)}` : ""}
     ${!up.length && !down.length && !rel.length && !prop.length && !upl.length ? `<h5>No links on the map</h5>` : ""}`;
-  const opening = drawer.hidden && !drawerCollapsed; drawer.hidden = drawerCollapsed; drawer.scrollTop = 0; syncDtab();
+  const opening = drawer.hidden && !drawerCollapsed; slide(drawer, drawerCollapsed, DRFROM); drawer.scrollTop = 0; syncDtab();
   if (opening) { const px_ = sx(X[i]), py_ = sy(Y[i]); ANCHOR_T = performance.now() + 700; resize(); if (!morphing) { tx += px_ - sx(X[i]); ty += py_ - sy(Y[i]); draw(); keepInView(i); } }   // the panel opening leaves the note where you clicked it (slid only if the panel would cover it)
   $("#dx").onclick = () => select(-1);
   $("#dcol").onclick = () => setCollapsed(true);
@@ -7174,7 +7191,7 @@ function setFocus(i, fromTrail){
   const wasF = focus >= 0; focus = i; computeFocus();
   if (wasF !== (i >= 0)) { try { if (GFUI) GFUI(); if (GPH.F) { GPH.F.heat(.3); GPH.wake(); win.setTimeout(() => GPH.F && GPH.F.heat(0), 900); } } catch (_) { /* no graph yet */ } }   /* Focus swaps the forces (0.8.300) */
   const fb = $("#focusbar"); if (fb.hidden !== (i < 0)) { fb.hidden = i < 0; if (i >= 0 && !fb.hasChildNodes()) html(fb).v = "&nbsp;"; resize(); }
-  const prev = sel; if (i >= 0) { sel = i; if (drawer.hidden && !isPhone() && !drawerCollapsed) { ANCHOR_T = performance.now() + 700; drawer.hidden = false; resize(); } }   // open the panel first so the camera plans for the narrower map
+  const prev = sel; if (i >= 0) { sel = i; if (drawer.hidden && !isPhone() && !drawerCollapsed) { ANCHOR_T = performance.now() + 700; slide(drawer, false, DRFROM); resize(); } }   // open the panel first so the camera plans for the narrower map
   relayout(true, false, i >= 0 ? (xs, ys) => (FZC && fzOn() ? closeTarget(xs, ys, i) : visTarget(xs, ys)) : () => fitTarget());
   sel = prev;
   if (i >= 0) select(i, fromTrail || prev === i);   // refresh the drawer with the focused set
@@ -7324,11 +7341,11 @@ let ckwmSync = () => {};
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
     const r = SECS.some(running); if (dock.classList.contains("running") !== r) { dock.classList.toggle("running", r); atab.classList.toggle("running", r); } };
   const mo = new MutationObserver(sync); for (const s_ of SECS) { mo.observe(s_[3], { childList: true, characterData: true, subtree: true }); mo.observe(s_[2], { attributes: true, attributeFilter: ["hidden", "class"] }); }
-  const setC = c => { dock.classList.toggle("collapsed", c); dock.hidden = c; atab.hidden = !c; if (c) placeAnitab(); col.setText(c ? "›" : "‹"); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
+  const setC = (c, still) => { dock.classList.toggle("collapsed", c); if (still) dock.hidden = c; else slide(dock, c, "left"); atab.hidden = !c; if (c) placeAnitab(); col.setText(c ? "›" : "‹"); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
   col.onclick = () => setC(!dock.classList.contains("collapsed"));
   // like the legend: a click on the dock's empty space tucks it away
   dock.addEventListener("click", e => { if (!e.target.closest("button, input, select, label, a, .seg, #tourctl, #tldate")) setC(true); });
-  setC(pref("iv-acol", doc.body.classList.contains("is-mobile")) === true); sync(); }   // tucked away by default on phones and tablets
+  setC(pref("iv-acol", doc.body.classList.contains("is-mobile")) === true, true); sync(); }   // tucked away by default on phones and tablets
 
 // ---------- header, legend, theme ----------
 const cnt = {};
