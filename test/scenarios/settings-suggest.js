@@ -24,7 +24,6 @@ module.exports = async ({ page: main, sleep }) => {
     ['Folder colors', 'zoo', 'Zoo: ', 'folderColors', ['Zoo:'], 'Nope: #fff'], ['Base', 'zbas', 'Zoo/Zbase.base', 'emojiBase', 'Zoo/Zbase.base', null], ['Column', 'zf', 'formula.zf', 'emojiCol', 'formula.zf', 'formula.nope'],
     ['Up', 'zpar', 'zparent', 'upProps', ['zparent'], 'nosuchprop'], ['Related', 'zpar', 'zparent', 'relatedProps', ['zparent'], 'nosuchprop'], ['Collections', 'zpar', 'zparent', 'collectionProps', ['zparent'], 'nosuchprop'],
     ['Rank', 'zrat', 'zrating', 'rankProps', ['zrating'], 'nosuchprop'], ['Properties to plot', 'zrat', 'zrating', 'axisProps', ['zrating'], 'nosuchprop'],
-    ['Projects', 'zoodeep', 'Zoo/Deep', 'senseProjects', ['Zoo/Deep'], 'zoo/deep'], ['Sources', '#zqal', '#zq/alpha', 'senseSources', null, '#nosuchtag'], ['Daily notes', 'zoodeep', 'Zoo/Deep', 'senseDaily', ['Zoo/Deep'], 'Nope'], ['Inbox', 'zoodeep', 'Zoo/Deep', 'senseInbox', ['Zoo/Deep'], 'Nope'],
     ['Map image', 'zpic', 'Zoo/Zpic.png', 'planetImage', 'Zoo/Zpic.png', 'Nope.png'], ["Creator's Continent image", 'zpic', 'Zoo/Zpic.png', 'creatorImage', 'Zoo/Zpic.png', 'Nope.png'],
     ['Default note', 'quokk', 'Quokka', 'wayHome', 'Quokka', 'Nope Note'], ['Folder', 'zoodeep', 'Zoo/Deep', 'viewsFolder', 'Zoo/Deep', 'Nope'], ['Home notes', 'quokk', 'Quokka', 'homeNotes', ['Quokka'], 'Nope Note'],
     ['Map folders and tags', '#zqal', '#zq/alpha', 'mapFolders', null, 'Nope'] ];

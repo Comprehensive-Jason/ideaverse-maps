@@ -1,11 +1,13 @@
-import { PluginSettingTab, Setting, TFolder, debounce, getAllTags, normalizePath } from "obsidian";
+import { ExtraButtonComponent, Notice, PluginSettingTab, Setting, SliderComponent, TFolder, TextComponent, debounce, getAllTags, normalizePath } from "obsidian";
 import { DEFAULTS, colorPreview, dateKeys, folderColorMap, isTag, quickNodes, statusSet } from "./scan.js";
 import { BaseQ } from "./baseq.js";
+import { LEAN_MAX, SENSE_DEFAULTS, leanName, readSense, suggestLean } from "./sense.js";
 import { FieldSuggest, VaultNames, notIn } from "./suggest.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
 const one = v => { const s = String(v || "").trim(), f = s ? normalizePath(s) : ""; return f === "/" ? "" : f; };   // one folder, its name kept whole (commas too)
 const words = v => v.split(",").map(x => x.trim()).filter(Boolean);
+const place = v => isTag(v.trim()) ? v.trim().replace(/\/+$/, "") : one(v);   // one #tag or folder
 const LINES = /[\n,]/, COMMAS = /,/;
 
 /** Sensible first-run settings, read from the vault's folders and note names. */
@@ -132,11 +134,7 @@ export class MapsSettingTab extends PluginSettingTab {
       check: () => missing(notIn(s.axisProps || [], [...has.props(), ...DEFAULTS.axisProps])) });
 
     new Setting(containerEl).setName("Sensemakers").setHeading();
-    // the folders or #tags that play each role; Efforts, Atlas/Sources, Calendar and + count without being listed (folders here match capitals and all)
-    folderList("Projects", "Notes you're making something with: they lean toward Expression. A #tag takes in every note carrying it, or a tag nested under it.", "senseProjects", true);
-    folderList("Sources", "Highlights, clippings and notes on what you read or watched: Reflection, and a little Top-down.", "senseSources", true);
-    folderList("Daily notes", "Daily notes and journals: Reflection, and strongly Bottom-up.", "senseDaily", true);
-    folderList("Inbox", "Fleeting notes and captures still waiting to be processed: a little Bottom-up.", "senseInbox", true);
+    this.sensemakers(containerEl, { has, lost, missing });
 
     new Setting(containerEl).setName("PKM Planet").setHeading();
     fileOne("Map image", "A full-size PKM Planet image in your vault (PNG, JPG or WebP). Left empty, the map uses the smaller image built into the plugin.", "planetImage", "Folder/PKM Planet.png", "png", "jpg", "jpeg", "webp");
@@ -163,5 +161,41 @@ export class MapsSettingTab extends PluginSettingTab {
       .addToggle(t => t.setValue(!!s.markEarned).onChange(async v => { s.markEarned = v; await save(); }));
     new Setting(containerEl).setName("Level 5 seats").setDesc("How many top-scoring notes join the home notes at Level 5. 0 scales with the size of the vault.").addText(t => t
       .setPlaceholder("0").setValue(String(s.l5Top || 0)).onChange(async v => { const n = parseInt(v, 10); s.l5Top = isFinite(n) && n > 0 ? n : 0; await save(); }));
+  }
+
+  /** Settings → Sensemakers: a row per tag or folder with a slider each way, and how strongly each kind of clue counts. An open map follows the sliders. */
+  sensemakers(containerEl, { has, lost, missing }) {
+    const p = this.plugin, s = p.settings, { lean, ...strength } = readSense(s);
+    const keep = debounce(() => { void p.saveSettings(); }, 400, true), show = debounce(() => p.resenseMaps(), 60, false), changed = () => { keep(); show(); };
+    const slider = (el, label, [lo, hi, step], value, set) => { const c = new SliderComponent(el).setLimits(lo, hi, step).setValue(value).setDynamicTooltip(); c.sliderEl.setAttr("aria-label", label);
+      c.sliderEl.addEventListener("input", () => set(c.getValue())); c.onChange(set); return c; };   // input: while it's dragged, on every Obsidian version
+
+    const intro = new Setting(containerEl).setName("Where each kind of note leans"), say = text => intro.descEl.createDiv({ text }); intro.descEl.addClass("ivm-steps");
+    say("Give a #tag or folder a row and drag its sliders. An open Sensemakers map moves as you do; no rescan needed.");
+    say("A note takes the first row that covers it, so move the more important rows up. A nested tag or folder beats the one above it. Notes no row covers go by the ACE folders, collections and maps.");
+    const list = containerEl.createDiv({ cls: "ivm-leans" });
+    const store = () => { s.senseLean = lean; changed(); };
+    const draw = focus => { list.empty(); lean.forEach((r, i) => {
+      const el = list.createDiv({ cls: "ivm-lean" }), top = el.createDiv({ cls: "ivm-lean-top" }), name = new TextComponent(top).setPlaceholder("#tag or Folder/path").setValue(r.on), miss = createDiv({ cls: "ivm-miss mod-warning" });
+      const spot = top.createSpan({ cls: "ivm-lean-q" }), sync = () => spot.setText(leanName(r)), check = () => { const gone = r.on && (isTag(r.on) ? lost([r.on]).length : !has.folders().includes(r.on)); miss.setText(gone ? missing([r.on]) : ""); };
+      const on = v => { r.on = place(v); check(); store(); }; name.onChange(on); name.inputEl.setAttr("aria-label", "Tag or folder"); new FieldSuggest(this.app, name.inputEl, () => [...(has.tags() || []), ...has.folders()], on);
+      const btn = (icon, tip, act) => new ExtraButtonComponent(top).setIcon(icon).setTooltip(tip).onClick(act);
+      btn("arrow-up", "Move up", () => { if (i) { lean.splice(i - 1, 0, ...lean.splice(i, 1)); draw(); store(); } }).setDisabled(!i);
+      btn("trash-2", "Remove", () => { lean.splice(i, 1); draw(); store(); });
+      for (const [k, lo, hi] of [["x", "Reflection", "Expression"], ["y", "Bottom-up", "Top-down"]]) { const line = el.createDiv({ cls: "ivm-lean-ax" }); line.createSpan({ text: lo });
+        slider(line, `${lo} to ${hi}`, [-LEAN_MAX, LEAN_MAX, 1], r[k], v => { if (r[k] === v) return; r[k] = v; sync(); store(); }); line.createSpan({ text: hi }); }
+      el.append(miss); sync(); check(); if (focus === i) name.inputEl.focus(); }); };
+    draw();
+    new Setting(containerEl).setDesc("Suggest rows adds one for each common kind of note your tags or top folders name, like zettels, maps, projects and sources, and leaves your own rows as they are.")
+      .addButton(b => b.setButtonText("Add a row").onClick(() => { lean.push({ on: "", x: 0, y: 0 }); draw(lean.length - 1); store(); }))
+      .addButton(b => b.setButtonText("Suggest rows").setCta().onClick(() => { const next = suggestLean(lean, has.tags() || [], has.topFolders()), more = next.length - lean.length;
+        new Notice(more ? `Added ${more} row${more === 1 ? "" : "s"}` : "No other common kinds of notes found in your tags or top folders"); if (more) { lean.splice(0, lean.length, ...next); draw(); store(); } }));
+
+    const pct = v => Math.round(v * 100) + "%", strong = (name, desc, key, now, hi) => { const st = new Setting(containerEl).setName(name).setDesc(desc), val = st.controlEl.createSpan({ cls: "ivm-pct", text: pct(now) });
+      const set = v => { val.setText(pct(v / 100)); if (s[key] === v / 100) return; s[key] = v / 100; changed(); }, c = slider(st.controlEl, name, [0, hi, 5], now * 100, set);
+      st.addExtraButton(b => b.setIcon("rotate-ccw").setTooltip(`Back to ${pct(SENSE_DEFAULTS[key])}`).onClick(() => { c.setValue(SENSE_DEFAULTS[key] * 100); set(SENSE_DEFAULTS[key] * 100); })); };
+    strong("How it's written", "How much a note's own clues move it from its row: headings, lists and links (against your usual note), checkboxes, dates, questions, first-person writing. 0% goes by your rows alone.", "senseWriting", strength.writing, 200);
+    strong("Pull toward linked notes", "How far each note is drawn toward the notes it's linked with. It gives a note with few clues of its own a place.", "sensePull", strength.pull, 100);
+    strong("Even spacing", "Spreads crowded notes apart by how they rank against your other notes. No note changes sides. At 0%, distance from the center shows only how strong a note's clues are.", "senseSpread", strength.spread, 100);
   }
 }

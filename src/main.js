@@ -18,7 +18,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
 
     // extensions (0.9.147): another plugin, an expansion pack's, registers hooks here; open maps remount to pick them up. See docs/extensions.md
     this.exts = [];
-    this.graphGen = 0; this.recolor = new Set();   // Color notes by → Graph view groups: the latest read of graph.json, and each open map's recolor
+    this.graphGen = 0; this.recolor = new Set(); this.resense = new Set();   // Color notes by → Graph view groups: the latest read of graph.json, and each open map's recolor
     const remountMaps = () => { for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof MapView && leaf.view.map) void leaf.view.reload(); };
     this.remountMaps = remountMaps;   // also when a setting the open map reads at start changes (Status tags)
     this.api = { version: 1, register: ext => { this.exts.push(ext); remountMaps(); return () => { this.exts = this.exts.filter(e => e !== ext); remountMaps(); }; } };
@@ -89,6 +89,9 @@ export default class IdeaverseMapsPlugin extends Plugin {
 
   /** Every open map, in a tab, a base or a note, colors its notes again (Color notes by) without a reload. */
   recolorMaps() { for (const cb of this.recolor) cb(); }
+
+  /** Every open Sensemakers map places its notes again (Settings → Sensemakers) without a reload. */
+  resenseMaps() { for (const cb of this.resense) cb(); }
 
   onunload() { activeDocument.body.removeClass("iv-cover"); }
 
