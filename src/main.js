@@ -80,7 +80,7 @@ export default class IdeaverseMapsPlugin extends Plugin {
     if (!this.data.settings) this.data.settings = Object.assign({}, DEFAULTS, detectDefaults(this.app));
     return this.data.settings;
   }
-  async saveSettings() { if (this.merging) { this.settingsHeld = true; this.queueSave(); return; } await this.saveData(this.data); }   // during a Sync read: saved after it, and these settings win
+  async saveSettings() { if (this.merging) { this.settingsHeld = true; this.queueSave(); return; } this.settingsHeld = false; await this.saveData(this.data); }   // during a Sync read: saved after it, and these settings win
 
   /** Sync (or anything outside Obsidian) changed data.json (Obsidian 1.5.7+). Without this the plugin kept the copy it loaded at startup
       and wrote all of it back on the next map tweak, so a device that opened first put its old settings and choices on every other device.
