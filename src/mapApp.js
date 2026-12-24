@@ -5718,7 +5718,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
   RECEL.classList.toggle("sized", RECW > 0 || both); LKEL.classList.add("sized");   /* the same width when both show, so they share one left edge on the arc */
-  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
+  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECEMO + RECEFRONT + RECLEFT + "|" + (EMOI ? 1 : 0) + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDR + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
   const lk0 = LKEL.querySelector(".lkl"), lkNow = D_ ? D_.i : -1, lkTop = lk0 && LKI === lkNow ? lk0.scrollTop : 0; LKI = lkNow;   /* the same note's links redrawn (search opened, a group folded): the list stays scrolled where it was */
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
   let hd = null, box = null; const LH = 17.5;
@@ -5817,7 +5817,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
 /* lay one HUD panel on the shared arc (0.8.287): the arc belongs to the map, centered on its height, so Recents and Links ride one curve. Each row shifts and tilts with it;
    the panel's edges follow the rows (top parallel to the header, bottom under the last row in view), with a hairline divider under the header */
 function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
-  const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, Hm = $("#main").clientHeight || h, m = 4, f = v => v.toFixed(1);
+  const pr = P.getBoundingClientRect(), bxr = box.getBoundingClientRect(), oy = P.offsetTop, Hm = ($("#main").clientHeight || h) + $("#trail").offsetHeight, m = 4, f = v => v.toFixed(1);
   const Rr = Math.max(Hm, 520) * .62, s3 = y => { const u = Math.max(-1, Math.min(1, (y + oy - Hm / 2) / Rr)); return 90 * (1 - Math.sqrt(1 - u * u)); }, s3Max = Math.max(s3(-oy), s3(Hm - oy));
   const bt = bxr.top - pr.top, bb = bxr.bottom - pr.top, bl = bxr.left - pr.left, st = box.scrollTop, sx = box.scrollLeft;
   /* each row's place in the panel from layout offsets, which ignore transforms: nothing is flattened to measure it, so a scroll moves rows along the curve
