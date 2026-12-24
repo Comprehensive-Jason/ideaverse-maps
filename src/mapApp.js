@@ -4703,9 +4703,10 @@ function fitTarget(){ const f = fitTarget0(); if (!CAPFIT) return f; const a = c
 // the room the open Legend and Animations dock take on the left (desktop); tucked away, just their tabs. Fit all used to keep 400 px free
 // whatever was open, leaving Ideaverse, Obsidian, Treemap, Mosaic and the rest small and pushed right
 let EDLW = 0;   // the primary note's width, when it's open
-function leftCol(){ if (isPhone()) return 0; if (EDLW) return EDLW; const c = cv.getBoundingClientRect(); let r = 40;
+function leftCol(){ if (isPhone()) return 0; if (EDLW && !LEDGEX) return EDLW; const c = cv.getBoundingClientRect(), r0 = LEDGEX + 40; let r = r0;
   for (const el of [$("#legend"), $("#animdock")]) { if (!el || el.hidden || el.classList.contains("collapsed")) continue; const b = el.getBoundingClientRect(); if (b.width > 0) r = Math.max(r, b.right - c.left + 12); }
-  return Math.min(r, 400); }
+  if (LEDGEX && W - sideW() - r < 360) return r0;   /* beside the open primary note the map needs the room more: it runs under them */
+  return Math.min(r, LEDGEX + 400); }
 function fitTarget0(){ const pad = 56;
   if (globeOn()) { const lc = leftCol(), vw = W - sideW() - lc; return {k: .44*Math.min(vw, H)/(CS_R*1.08), tx: lc + vw/2, ty: H/2}; }
   if (expOn()) { const lc = leftCol(), vw = W - sideW() - lc - ((view === "compass" || view === "arena") && EDS && !EDS.right.el.hidden ? W - sideW() - edRect("right").x : 0), b = expBox, bw = b.x1 - b.x0, bh = b.y1 - b.y0, kk = Math.min((vw - pad)/bw, (H - pad)/bh);   // beside the bars' column
@@ -5014,7 +5015,7 @@ function render(){
   drawSlotX();
   drawContrails();
   drawLive();
-  for (const o of Object.values(EDS)) o.place(); placeOrbs();
+  for (const o of Object.values(EDS)) o.place(); leftEdge(); placeOrbs();
   drawPreviews();
 
   orbWake();   // Star Chart's turning orbits run on their own layer (starts or stops it)
@@ -6336,7 +6337,18 @@ function histGo(d_){ const q = HPOS + d_; if (q < 0 || q >= HIST.length) return;
   /* in Focus, back and forward go to a note outside the focused links too, and the focus moves with you (0.9.38) */
   if (!vis[i] && focus >= 0 && visNoFocus(i)) { HPOS = q; HNAV = HIST[q]; setFocus(i); syncNav(); return; }
   if (!vis[i]) { new Notice(`${N[i].title} is filtered out of this map.`); return; } HPOS = q; HNAV = HIST[q]; select(i); syncNav(); }
-function edFree(){ holoSync(); EDLW = !EDS.left.el.hidden ? edRect("left").x + edRect("left").w + 12 : 0; for (const o of Object.values(EDS)) { o.key = ""; o.place(); } }
+function edFree(){ holoSync(); EDLW = !EDS.left.el.hidden ? edRect("left").x + edRect("left").w + 12 : 0; for (const o of Object.values(EDS)) { o.key = ""; o.place(); } leftEdge(); }
+/* with the primary note open, the left edge's things (the Legend and Animations, open or tucked, and the trail's tab) line up along its right edge instead of under it (fork).
+   styles.css moves them by --edl; --edw is the most an open one may be wide there, short of the zoom buttons, the support note, or an open Recents or Links. Too little map left beside the note for
+   any of that (.edtight): they wait, hidden, until it's tucked. In the Holodeck they stay behind the veil, where they were */
+let LEDGE = "", LEDGEX = 0;   /* LEDGEX: how far they moved, in the canvas's px; 0 while they sit at the map's own edge */
+function leftEdge(){ const M = $("#main"); if (!EDS || !M) return; const on = !EDS.left.el.hidden && !holoOn(); let x = 0, w = 0, tight = false, over = false; LEDGEX = 0;
+  if (on) { const r = edRect("left"), sup = !EDS.right.el.hidden, free = (sup ? edRect("right").x : W - sideW()) - r.x - r.w; tight = free < 320;
+    if (!tight) LEDGEX = r.x + r.w; x = Math.round(cv.getBoundingClientRect().left - M.getBoundingClientRect().left + r.x + r.w);
+    w = free - (sup ? 28 : 90); for (const P of [RECEL, LKEL]) if (P && !P.hidden && P.offsetLeft) w = Math.min(w, P.offsetLeft - x - 28); over = w < 280; w = Math.round(Math.max(280, w)); }
+  const key = [on, x, w, tight, over].join(); if (key === LEDGE) return; LEDGE = key;
+  M.classList.toggle("edopen", on && !tight); M.classList.toggle("edtight", tight); M.classList.toggle("edover", over && !tight);   /* no room short of Links: over it, not under */
+  M.setCssProps({ "--edl": x + "px", "--edw": w + "px" }); placeAnitab(); }
 function panBack(){ if (PANAUTO && EDS.left.el.hidden) { PANAUTO = false; setCollapsed(false, true); } }   // the note panel returns when the primary note closes
 function closeEds(){ for (const o of Object.values(EDS)) o.close(); panBack(); }
 // Display → Edit mode, switched in place (fork): it used to rebuild the whole map, which blinked, slid the tucked panels out and back, and let go of the note you were on
@@ -7444,7 +7456,7 @@ let ckwmSync = () => {};
     if (lt && !lt.hidden && lt.offsetParent) b = m.bottom - lt.getBoundingClientRect().top + 8;
     else if (lg && !lg.classList.contains("collapsed") && lg.offsetParent) b = m.bottom - lg.getBoundingClientRect().top + 8;
     else if (TRTAB && !TRTAB.hidden && TRTAB.offsetParent) b = m.bottom - TRTAB.getBoundingClientRect().top + 8;   // never over the trail's tab
-    atab.style.bottom = Math.round(b) + "px"; };
+    atab.style.bottom = Math.round(b) + "px"; $("#main").setCssProps({ "--anb": Math.round(b) + "px" }); };
   const avail = s_ => !s_[2].hidden, running = s_ => /❚❚|■/.test(s_[3].textContent);
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
     const r = SECS.some(running); if (dock.classList.contains("running") !== r) { dock.classList.toggle("running", r); atab.classList.toggle("running", r); } };
