@@ -86,7 +86,8 @@ export default class IdeaverseMapsPlugin extends Plugin {
       and wrote all of it back on the next map tweak, so a device that opened first put its old settings and choices on every other device.
       Now the file wins, except for choices made here that haven't been saved yet; then open maps redraw, with a rescan if settings changed. */
   async onExternalSettingsChange() {
-    const saved = (await this.loadData()) || {};
+    window.clearTimeout(this.saveTimer); this.merging = true;   // a pending save waits for the merge, or it writes the old copy over the new file
+    let saved; try { saved = (await this.loadData()) || {}; } finally { this.merging = false; }
     const before = JSON.stringify(this.data);
     const state = Object.assign({}, saved.state || {});
     for (const k of this.unsaved || []) { if (this.data.state[k] === undefined) delete state[k]; else state[k] = this.data.state[k]; }   // the pending save writes these
@@ -95,12 +96,13 @@ export default class IdeaverseMapsPlugin extends Plugin {
       if (s) { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, saved.settings); }   // in place: an open settings tab holds this object
       else this.data.settings = saved.settings; }
     this.data.state = state;
+    if (this.unsaved && this.unsaved.size) this.queueSave();
     if (JSON.stringify(this.data) === before) return;
     setCover(state["iv-cover"] === true);
     if (newSettings) {
       const tab = this.settingTab;
       if (tab && tab.containerEl.isConnected) tab.display();
-      this.graph = null; this.dirty = false; this.changed = new Set();
+      this.graph = null; this.dirty = false; this.changed = new Set(); this.scanGen = (this.scanGen || 0) + 1;   // a scan already running starts over
       for (const v of this.basesViews || []) await v.reload();
     }
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof MapView && leaf.view.map) await leaf.view.reload();
@@ -111,12 +113,16 @@ export default class IdeaverseMapsPlugin extends Plugin {
     return {
       get: key => this.data.state[key],
       set: (key, value) => {
+        if (value === this.data.state[key] && (value === null || typeof value !== "object")) return;   // unchanged: a remount sets most prefs again
         if (value === undefined) delete this.data.state[key]; else this.data.state[key] = value;
         (this.unsaved ||= new Set()).add(key);   // kept if Sync brings a newer file before this save goes out
-        window.clearTimeout(this.saveTimer);
-        this.saveTimer = window.setTimeout(() => { this.unsaved = new Set(); void this.saveData(this.data); }, 800);
+        this.queueSave();
       },
     };
+  }
+  queueSave() {
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => { if (this.merging) { this.queueSave(); return; } this.unsaved = new Set(); void this.saveData(this.data); }, 800);
   }
 
   /** A note changed since the last scan. The map offers a rescan once 5 or more have (one edit alone isn't worth a prompt). */
@@ -185,8 +191,11 @@ export default class IdeaverseMapsPlugin extends Plugin {
       .map(f => ({ path: f.path, ctime: f.stat.ctime, mtime: f.stat.mtime, size: f.stat.size, read: () => app.vault.cachedRead(f) }));
     const resolve = (link, from) => { const f = app.metadataCache.getFirstLinkpathDest(link.replace(/\.md$/i, ""), from); return f ? f.path : null; };
     const cache = await this.scanCache();
-    this.graph = await scanVault({ files, resolve, vaultName: app.vault.getName(), cache }, s, onProgress);
+    const gen = this.scanGen;
+    const graph = await scanVault({ files, resolve, vaultName: app.vault.getName(), cache }, s, onProgress);
     if (cache.changed) void this.saveScanCache();
+    if (gen !== this.scanGen) return this.getGraph(onProgress);   // settings changed while it ran (Sync): this one is out of date
+    this.graph = graph;
     this.dirty = false; this.changed = new Set();
     return this.graph;
   }
