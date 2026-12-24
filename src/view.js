@@ -238,6 +238,7 @@ export async function mountInto(owner, el, opts) {
     statusTags: () => plugin.settings.statusTags || [],
     // folder colors: "folder: #hex" lines (Settings → Folder colors)
     folderColors: () => plugin.settings.folderColors || [],
+    graphGroups: () => plugin.settings.colorBy === "graph" && plugin.graphGroups ? plugin.graphGroups : null,   // Color notes by → Graph view groups
     // filter by a base's view: every base in the vault with its views, and the notes a view holds (read from the .base file; see baseq.js)
     baseList: async () => { const q = plugin.baseQ || (plugin.baseQ = new BaseQ(app)); const list = q.listBases();
       for (const b of list) { const r = await q.readBase(b.path); b.err = r ? r.err || null : "the file"; b.views = r ? r.views.map(v => ({ name: v.name, type: v.type, err: v.err, ctx: v.ctx })) : []; } return list; },

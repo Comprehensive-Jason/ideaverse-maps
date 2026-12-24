@@ -6,7 +6,7 @@ import { registerLinkColors } from "./linkcolor.js";
 import { registerDeck } from "./deck.js";
 import { MapsSettingTab, detectDefaults } from "./settings.js";
 import { setCover } from "./spot.js";
-import { DEFAULTS, EXTRACT_VERSION, scanVault } from "./scan.js";
+import { DEFAULTS, EXTRACT_VERSION, graphGroups, scanVault } from "./scan.js";
 
 export default class IdeaverseMapsPlugin extends Plugin {
   async onload() {
@@ -60,6 +60,11 @@ export default class IdeaverseMapsPlugin extends Plugin {
 
     // offer a rescan when notes change (watched only once the vault has loaded, so startup doesn't count)
     this.app.workspace.onLayoutReady(() => {
+      // graph view's color groups, for "Color notes by → Graph view groups": read now, and again when graph view saves them
+      const gpath = normalizePath(this.app.vault.configDir + "/graph.json");
+      let gt = 0; this.registerEvent(this.app.vault.on("raw", path => { if (path !== gpath) return; window.clearTimeout(gt);
+        gt = window.setTimeout(() => void this.loadGraphGroups().then(changed => { if (changed && this.settings.colorBy === "graph") remountMaps(); }), 1000); }));
+      void this.loadGraphGroups().then(changed => { if (changed && this.settings.colorBy === "graph") remountMaps(); });
       const mark = file => { if (file instanceof TFile && (file.extension === "md" || file.extension === "txt")) this.setDirty(file.path); };
       this.registerEvent(this.app.vault.on("modify", mark));
       this.registerEvent(this.app.vault.on("create", mark));
@@ -73,6 +78,12 @@ export default class IdeaverseMapsPlugin extends Plugin {
       }
     });
   }
+
+  /** Graph view's color groups, from graph.json (none when it's missing). Resolves true when they changed. */
+  async loadGraphGroups() {
+    let json = null; try { json = JSON.parse(await this.app.vault.adapter.read(normalizePath(this.app.vault.configDir + "/graph.json"))); } catch { json = null; }
+    const g = graphGroups(json), key = JSON.stringify(g.groups), changed = key !== this.graphKey;
+    this.graphGroups = g; this.graphKey = key; return changed; }
 
   onunload() { activeDocument.body.removeClass("iv-cover"); }
 
