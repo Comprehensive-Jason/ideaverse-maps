@@ -1838,7 +1838,7 @@ body.ivm-linkcolors.ivm-linkcolors .workspace [data-ivk="none"] *,.ivm-card.ivm-
 .ivm .ivm-recents .rcl.lkl{flex:1 1 auto;min-height:0;overflow-y:auto}
 .ivm .ivm-recents .rch.lksub{margin-top:6px}
 .ivm .ivm-recents .lka{flex:none;width:12px;text-align:center;color:var(--muted);font-size:11px}
-.ivm .ivm-recents .rcn.lkc{color:var(--lc)}
+.ivm .ivm-recents .rcn.lkc,.ivm .ivm-recents .lka.lkc{color:var(--lc)}
 /* the HUD sits in the middle of the map's height (0.8.285, Nick: "vertically center the combined HUD"); it grows up and down from there */
 .ivm .ivm-recents,.ivm .ivm-recents.paired{top:0;bottom:0;margin:auto 0;height:fit-content;max-height:calc(100% - 64px)}
 /* where the HUD sits (0.8.286, Nick: "the user has a UX sense of reliability that the links are always going to be a little bit lower on the right-hand side"):
@@ -1847,6 +1847,8 @@ body.ivm-linkcolors.ivm-linkcolors .workspace [data-ivk="none"] *,.ivm-card.ivm-
 .ivm .ivm-recents.lkonly{top:22%;bottom:0;margin:auto 0;max-height:calc(78% - 40px)}
 /* the HUD's outline fades with its opacity (0.8.287, Nick); only the dividers under the Recents and Links headers stay at any opacity */
 .ivm .ivm-recents > svg.rcbg path:not(.rcdiv){stroke:color-mix(in srgb,var(--line) var(--rcop,90%),transparent)}
+/* and the stretch of divider past the outline, out to the map's edge, fades the other way: a solid panel has its own edge (fork) */
+.ivm .ivm-recents > svg.rcbg path.rcext{stroke:color-mix(in srgb,var(--line) calc(100% - var(--rcop,90%)),transparent)}
 /* two panels on one arc (0.8.287, Nick): Recents at --rct, Links in its own slot at --lkt; each scrolls inside its own height */
 .ivm .ivm-recents,.ivm .ivm-recents.paired{top:var(--rct,50px);bottom:auto;margin:0;height:auto;max-height:calc(100% - var(--rct,50px) - max(40px, var(--rcfoot,0px)))}
 .ivm .ivm-recents.ivm-lkhud{top:var(--lkt,260px);max-height:calc(100% - var(--lkt,260px) - max(24px, var(--rcfoot,0px)))}
@@ -2442,7 +2444,7 @@ body.ivm-grabbing,body.ivm-grabbing *{cursor:grabbing}
 .ivm .ivm-recents .lkorb.lv4{border-radius:1.5px;width:6px;height:6px;transform:rotate(45deg);margin:0 1px}
 .ivm .ivm-recents .rce.rceown{position:relative}
 .ivm .ivm-recents .rce.rceown::after{content:"";position:absolute;right:-1px;bottom:0;width:4px;height:4px;border-radius:50%;background:var(--accent,#e8bf45);box-shadow:0 0 0 1px var(--bg)}
-.ivm .hudsortrow .seg{flex-wrap:nowrap;white-space:nowrap}   /* the three orders on one line (0.9.118) */
+.ivm.ivm #disppop .hudsortrow .seg{flex-wrap:nowrap;white-space:nowrap}   /* the three orders on one line (0.9.118), and Icons and Scores (fork) */
 /* the Recents pane (0.9.120): the note you're in, marked as in the Recents HUD */
 .ivd-links.ivd-recents .ivd-row.ivd-cur{background:color-mix(in srgb,var(--ivd-acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ivd-acc) 45%,transparent)}
 
@@ -2562,3 +2564,6 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 .ivm-pct { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 /* Display: a row that would do nothing on the map you're on (dispSync in mapApp.js) */
 .ivm.ivm.ivm #disppop > .nohere{display:none}
+/* Display → HUD shape → Curved (fork): layPanel turns the whole panel onto the arc, and its rows fan by the rest. Rows fade along the slanted header line and bottom edge, not straight across, so none shows over the line */
+.ivm .ivm-recents.arc{transform-origin:50% var(--rcy,50%);translate:var(--rsh,0px) 0;rotate:var(--rrt,0rad)}
+.ivm .ivm-recents.ivm-recents.arc .rcl{-webkit-mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));-webkit-mask-composite:source-in;mask-composite:intersect}

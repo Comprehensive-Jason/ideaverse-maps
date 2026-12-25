@@ -136,7 +136,7 @@ export class MapsSettingTab extends PluginSettingTab {
   colorBy(now) {
     const p = this.plugin, s = () => p.settings, line = (el, bold, text) => { const d = el.createDiv(); if (bold) d.createEl("b", { text: bold + " " }); d.appendText(text); return d; };
     const says = [
-      ["", "Where notes get their colors on Treemap, Mosaic, Bookshelf, and Skyline."],
+      ["", "Where notes get their colors on Treemap, Mosaic, Bookshelf, and Skyline, and for the dots in the Recents and Links HUDs."],
       ["Folder:", "each note takes its folder's color. Set those in Folder colors, below."],
       ["Graph view groups:", "each note takes the color it has in Obsidian's own graph view. Notes in no group keep their folder's color, and archived notes stay gray."],
       ["To add or change groups:", "open Obsidian's graph view, click the gear at its top right, then Groups → New group. Type a search, like tag:#project or path:Areas, and pick a color. A note in several groups takes the first one's color. The maps can read tag: and path: searches, alone or joined by OR."],

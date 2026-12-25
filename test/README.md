@@ -47,4 +47,6 @@ Only one Obsidian can run at a time (the debugging port is fixed).
 
 `test/scenarios/display-switches.js` flips Display's switches on each map and compares the picture: a switch the menu shows must change something, one it hides must not, and Starfield link colors must not move the map. `VIEWS=v:emergence,gotreemap` picks the maps (two or three a run keeps it near a minute), `ROWS='Edit mode|HUD opacity'` the switches. Maps that never hold still (Starfield, Star Chart, the Starship) are printed but not judged.
 
+`test/scenarios/hud-options.js` checks that Display's Recents HUD and Links HUD choices (icons, scores, previews) work and that changing one HUD never changes the other, that older settings carry over, and that the outlines are upright and round-cornered at 100% opacity, or square on one arc with HUD shape set to Curved. `PART=1` icons, `2` scores and previews, `3` outlines, `4` the Starship. It writes to its vault, so give it a copy.
+
 `test/scenarios/recents-everywhere.js` checks that Display → Recents HUD works on every map: its tab shows, opens the list, a row picks its note, and the switch takes it away. `EDITM=0` turns Edit mode off, `VIEWS=emergence,gotreemap` picks the maps (about eight a run keeps it near a minute), `NARROW=1` adds a 700px pane, `SYNC=1` a row opening its note in a tab.
