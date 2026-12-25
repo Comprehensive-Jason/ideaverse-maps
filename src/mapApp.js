@@ -8139,9 +8139,9 @@ const savedReady = host.saved ? host.saved.open(pullSaved, !host.embed) : Promis
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
   if (dx) el.setCssProps({ "--popx": `${Math.round(dx)}px` });
-  el.setCssProps({ "--poph": `${Math.max(160, Math.floor(R.bottom - r.top - 8))}px` }); }   // the room below it, down to the map's own edge (the window can be much taller): a longer menu scrolls
+  el.setCssProps({ "--poph": `${Math.max(60, Math.floor(R.bottom - r.top - 8))}px` }); }   // the room below it, down to the map's own edge (the window can be much taller): a longer menu scrolls
 // …and again whenever an open one changes size (opening a list inside Filter widens it), so it never grows past the edge
-const popRO = new ResizeObserver(es => { for (const e of es) if (e.target === root) root.querySelectorAll(".mspop:not([hidden])").forEach(placePop); else if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
+const popRO = new ResizeObserver(es => { for (const e of es) if (e.target === root) placePops(); else if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
 popRO.observe(root);   // the map itself changed size with a menu open
 const popObs = new MutationObserver(ms => { let st = false;
   for (const m of ms) { const t = m.target; if (m.attributeName === "hidden" && t.classList.contains("mspop") && !t.hidden) { placePop(t); popRO.observe(t); }
@@ -8196,6 +8196,7 @@ function whyBox(i){
     </details>`;
 }
 on(doc, "toggle", e => { if (e.target.classList && e.target.classList.contains("whybox")) save("iv-why2", e.target.open); }, true);
+const placePops = () => root.querySelectorAll(".mspop:not([hidden])").forEach(placePop);   // the open ones, when the room around them changes
 const ro = new ResizeObserver(() => { if (dead) return; const first = W === 0; resize(); if (first && W) fit(false); placePlaybar(); placeAnitab(); fitFocus(); }); ro.observe(cv);
 if (doc.fonts) doc.fonts.ready.then(() => { if (!dead) { readCss(); draw(); } });
 
@@ -9077,7 +9078,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       c.classList.add("vfoldb"); c.dataset.v = b.dataset.v; micon(c, MICON[b.dataset.v]); vfold.before(c);
       c.onclick = e => { e.stopPropagation(); closePops(); driftStop(); if (b.dataset.v === "stars") { sfLaunch(); syncTB(); return; } if (tabV(view) !== b.dataset.v) setView(b.dataset.v); syncTB(); }; } };
   // refit only when the toolbar's width or the map changes: refitting on every redraw let a borderline width flip back and forth
-  let fitRaf = 0, fitKey = "", fitT2 = 0, fitRe = false; const fitSoon = () => { const k_ = root.querySelector("header").clientWidth + "|" + view + "|" + (sel >= 0 ? 1 : 0);  if (k_ === fitKey || fitRaf) return; fitKey = k_; fitRaf = RAF(() => { fitRaf = 0; const was = [...FOLD_T].join(); fitTabs(); if ([...FOLD_T].join() !== was) syncTB();
+  let fitRaf = 0, fitKey = "", fitT2 = 0, fitRe = false; const fitSoon = () => { const k_ = root.querySelector("header").clientWidth + "|" + view + "|" + (sel >= 0 ? 1 : 0);  if (k_ === fitKey || fitRaf) return; fitKey = k_; fitRaf = RAF(() => { fitRaf = 0; const was = [...FOLD_T].join(); fitTabs(); placePops(); if ([...FOLD_T].join() !== was) syncTB();
     // a fit made mid-change (a panel opening, a font loading) can drop the map names for good: check once more when things settle
     if (fitRe) fitRe = false; else if (root.dataset.findmini === "1") { win.clearTimeout(fitT2); fitT2 = win.setTimeout(() => { if (!dead) { fitKey = ""; fitRe = true; fitSoon(); } }, 700); } }); };
   { const ro_ = new ResizeObserver(() => { if (!dead) fitSoon(); }); ro_.observe(root.querySelector("header")); }
