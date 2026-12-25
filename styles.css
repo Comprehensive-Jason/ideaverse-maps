@@ -1712,7 +1712,7 @@ body.ivm-linkcolors [data-ivk="prop"],body.ivm-linkcolors [data-ivk="prop"] *{co
 .ivm .ivm-recents > svg.rcbg{position:absolute;inset:0;pointer-events:none}
 .ivm .ivm-recents > svg.rcbg path{fill:color-mix(in srgb,var(--bg) var(--rcop,90%),transparent);stroke:var(--line);stroke-width:1}
 .ivm .ivm-recents > :not(svg){position:relative}
-.ivm .ivm-recents .rch{transform:translateX(var(--rx,0px)) rotate(var(--rh,0rad));transform-origin:right center;border-bottom:0;padding-left:var(--rpl,12px);padding-right:var(--rpr,12px)}
+.ivm .ivm-recents .rch{transform:translate(var(--rx,0px),var(--ry,0px)) rotate(var(--rr,0rad));transform-origin:right center;border-bottom:0;padding-left:var(--rpl,12px);padding-right:var(--rpr,12px)}
 .ivm .ivm-recents[hidden]{display:none}
 .ivm .ivm-recents .rch{display:flex;align-items:center;gap:10px;padding-top:6px;padding-bottom:4px}
 .ivm .ivm-recents .rct{flex:1;font:var(--ttl-f);letter-spacing:var(--ttl-ls);text-transform:uppercase;color:var(--ttl-c)}
@@ -1723,7 +1723,7 @@ body.ivm-linkcolors [data-ivk="prop"],body.ivm-linkcolors [data-ivk="prop"] *{co
 .ivm .ivm-recents .rcemo input:checked + .sw{background:var(--accent)}
 .ivm .ivm-recents .rcemo input:checked + .sw::after{left:11px;background:var(--bg)}
 .ivm .ivm-recents .rcl{overflow-y:auto;padding:4px 0;overscroll-behavior:contain}
-.ivm .ivm-recents .rcr{appearance:none;background:none;border:0;box-shadow:none;width:auto;max-width:100%;align-self:flex-end;height:17.5px;min-height:0;display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:0 12px 0 8px;text-align:right;cursor:pointer;color:var(--ink);font:500 11px var(--body);line-height:17.5px;transform:translateX(var(--rx,0px)) rotate(var(--rr,0rad));transform-origin:right center;border-radius:9px}
+.ivm .ivm-recents .rcr{appearance:none;background:none;border:0;box-shadow:none;width:auto;max-width:100%;align-self:flex-end;height:17.5px;min-height:0;display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:0 12px 0 8px;text-align:right;cursor:pointer;color:var(--ink);font:500 11px var(--body);line-height:17.5px;transform:translate(var(--rx,0px),var(--ry,0px)) rotate(var(--rr,0rad));transform-origin:right center;border-radius:9px}
 .ivm .ivm-recents .rcr:hover,.ivm .ivm-recents .rcr.on{background:var(--accent-soft);color:var(--accent)}
 .ivm .ivm-recents .rce{flex:none;font-size:11px;width:14px;text-align:center}
 .ivm .ivm-recents .rcd{flex:none;width:14px;display:flex;justify-content:center}
@@ -1844,7 +1844,7 @@ body.ivm-linkcolors.ivm-sflinks.theme-light{--ivk-upp:#b8860b;--ivk-up:#1f86c4;-
 .theme-light .ivm .ivm-recents .lkg,.ivm[data-theme="paper"] .ivm-recents .lkg,.ivm[data-theme="softpaper"] .ivm-recents .lkg{color:#d0582f}
 .ivm .ivm-recents .lkg:hover{filter:brightness(1.2)}
 .ivm .ivm-recents .rcr.lkin{padding-left:28px}
-.ivm .ivm-recents .lkg{transform:translateX(var(--rx,0px)) rotate(var(--rr,0rad));transform-origin:right center}
+.ivm .ivm-recents .lkg{transform:translate(var(--rx,0px),var(--ry,0px)) rotate(var(--rr,0rad));transform-origin:right center}
 /* the Focus bar steps down below the orb tabs (and Starfield's Chart | Starship switch) instead of sitting on them (0.8.300, Nick) */
 .ivm.ivm main.orbs-on > .focusbar.mapfb{top:50px}
 .ivm.ivm main.orbs-named > .focusbar.mapfb{top:112px}
@@ -1902,7 +1902,8 @@ body:not(.is-mobile) .ivm main{--rfb0:42px}
 .ivm.ivm #vlist.vlist2 details.vgrp > summary .t{font:var(--lbl-f);letter-spacing:var(--lbl-ls);text-transform:uppercase;color:var(--lbl-c)}
 .ivm.ivm #vlist.vlist2 details.vgrp > summary:hover .t{color:var(--ink)}
 .ivm.ivm #vlist.vlist2 details.vgrp > summary::marker,.ivm.ivm #vlist.vlist2 details.vgrp > summary::-webkit-details-marker{color:var(--muted);font-size:9px}
-.ivm.ivm .dlist .ctrrk.tcsub{padding-left:52px}   /* under HUD opacity, a step further in (0.8.315) */
+.ivm.ivm .dlist .ctrrk.tcsub{padding-left:30px}   /* a step in under HUD opacity, which is a main row (fork) */
+.ivm.ivm #disppop .hudhead{margin-top:8px}   /* Recents HUD and Links HUD each start a group (fork) */
 .ivm.ivm header.tb2 #mapopts{max-width:min(560px,calc(100vw - 48px))}   /* max-content let Base Builder's value chips and histogram stretch the menu across the map (0.8.318) */
 /* the Starship's Orbit choices (0.8.322): Lateral, Dynamic; the other maps' choices hide there */
 .ivm #driftseg .dship{display:none}
@@ -2543,5 +2544,10 @@ body.iv-cover .ivm .ivm-orbs.holo .ivm-orb.lv4 .orbd{border-width:0 7px 12px}
 /* Display: a row that would do nothing on the map you're on (dispSync in mapApp.js) */
 .ivm.ivm.ivm #disppop > .nohere{display:none}
 /* Display → HUD shape → Curved (fork): layPanel turns the whole panel onto the arc, and its rows fan by the rest. Rows fade along the slanted header line and bottom edge, not straight across, so none shows over the line */
-.ivm .ivm-recents.arc{transform-origin:50% var(--rcy,50%);translate:var(--rsh,0px) 0;rotate:var(--rrt,0rad)}
-.ivm .ivm-recents.ivm-recents.arc .rcl{-webkit-mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));-webkit-mask-composite:source-in;mask-composite:intersect}
+/* no rotate on the panel or the list, only on what's in them: see layPanel */
+.ivm .ivm-recents.arc > .rch{z-index:1}
+.ivm .ivm-recents.arc :is(.rcgrip,.rcvgrip){transform:translate(var(--rx,0px),var(--ry,0px)) rotate(var(--rr,0rad))}
+.ivm .ivm-recents.ivm-recents.arc:not(.ivm-lkhud) .rcl{margin:calc(3px - var(--rey)) calc(0px - var(--rex)) calc(0px - var(--rey));padding:calc(9px + var(--rey)) calc(10px + var(--rex)) calc(6px + var(--rey)) var(--rex)}
+.ivm .ivm-recents.ivm-recents.arc.ivm-lkhud .rcl{margin:calc(2px - var(--rey)) calc(0px - var(--rex)) calc(0px - var(--rey));padding:calc(6px + var(--rey)) calc(10px + var(--rex)) calc(6px + var(--rey)) var(--rex)}
+.ivm .ivm-recents.ivm-recents.arc.paired:not(.ivm-lkhud) .rcl.rcrec{max-height:calc(17.5px * var(--rcrows,10) + 15px + 2 * var(--rey))}
+.ivm .ivm-recents.ivm-recents.arc .rcl{clip-path:var(--rclip,none);-webkit-mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));mask-image:linear-gradient(calc(180deg + var(--rmt,0rad)),transparent var(--rmt0,0px),#000 calc(var(--rmt0,0px) + 7px)),linear-gradient(var(--rmb,0rad),transparent var(--rmb0,0px),#000 calc(var(--rmb0,0px) + 8px));-webkit-mask-composite:source-in;mask-composite:intersect}

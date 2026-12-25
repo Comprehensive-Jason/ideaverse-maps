@@ -5835,7 +5835,8 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
     if (both && !RECEL.hidden) { const ph = RECEL.offsetHeight; if (ph && Math.abs(ph - RECPH) > 2) { RECPH = ph; win.requestAnimationFrame(() => { if (!dead) recSync(); }); } } };   /* Links' slot follows Recents' real height */
   win.requestAnimationFrame(RECLAY); }
 /* lay one HUD panel on the shared arc (0.8.287): the arc belongs to the map, centered on its height, so Recents and Links ride one curve. The arc is one large circle (fork): a panel turns as a whole
-   to sit square on it (.arc: --rsh, --rrt), and inside it each row shifts and tilts by the little that's left, so every corner is square and the gap between the panels stays even;
+   to sit square on it (th, sh), and inside it each row shifts and tilts by the little that's left (bow, ang), so every corner is square and the gap between the panels stays even.
+   That turn is worked out here and given to the outline, the header, and each row (T, place), never set in CSS on the panel or the list: the browser draws those flat and turns the picture, which blurs every letter;
    the panel's edges follow the rows (top parallel to the header, bottom under the last row in view), with a hairline divider under the header */
 /* the panels' shape (Display → HUD shape, fork): straight, upright cards like the other popups; or curved, both riding one arc down the right edge, as Nick made them */
 let HUDARC = pref("iv-hudarc", false) === true;
@@ -5843,15 +5844,19 @@ function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clien
   const oy = P.offsetTop, edge = Math.max(0, $("#main").clientWidth - P.offsetLeft - P.offsetWidth - (parseFloat(P.style.getPropertyValue("--hr")) || 0)), Hm = ($("#main").clientHeight || h) + $("#trail").offsetHeight, m = 4, f = v => v.toFixed(1);
   /* the circle, 7 times as wide as the map is tall. pm: how far the panel's middle is below the map's; past that, mid: the panel's own middle (for Recents, the middle it has with Links open, so it holds still as Links opens and tucks), th: its turn, sh: its shift left.
      bow, ang: what's left of the shift and the tilt at a height inside the panel. All 0 when the shape is straight */
-  const Rc = Math.max(Hm, 520) * 7, mid = P === RECEL ? (box.offsetTop + 17.5 * RECROWS + 37) / 2 : h / 2, pm = Math.max(-.8 * Rc, Math.min(.8 * Rc, oy + mid - Hm / 2)), th = HUDARC ? Math.asin(pm / Rc) : 0, sh = HUDARC ? Rc - Math.sqrt(Rc * Rc - pm * pm) : 0;
+  const Rc = Math.max(Hm, 520) * 7, mid = P === RECEL ? (hd.offsetTop + hd.offsetHeight + 3 + 17.5 * RECROWS + 37) / 2 : h / 2, pm = Math.max(-.8 * Rc, Math.min(.8 * Rc, oy + mid - Hm / 2)), th = HUDARC ? Math.asin(pm / Rc) : 0, sh = HUDARC ? Rc - Math.sqrt(Rc * Rc - pm * pm) : 0;
   const bow = y => HUDARC ? Rc - Math.sqrt(Math.max(0, Rc * Rc - (y - mid) * (y - mid))) : 0, ang = y => HUDARC ? Math.asin(Math.max(-1, Math.min(1, (y - mid) / Rc))) : 0, bowMax = bow(0);
-  const bt = box.offsetTop, bb = bt + box.offsetHeight, bl = box.offsetLeft, st = box.scrollTop, sx = box.scrollLeft;
+  const cs = Math.cos(th), sn = Math.sin(th), T = (x, y) => [w / 2 - sh + cs * (x - w / 2) - sn * (y - mid), mid + sn * (x - w / 2) + cs * (y - mid)];
+  const place = (el, x, y, dx, a) => { const [X, Y] = T(x + dx, y); el.setCssProps({ "--rx": (X - x).toFixed(2) + "px", "--ry": (Y - y).toFixed(2) + "px", "--rr": (th + a).toFixed(4) + "rad" }); };   /* x, y: the point the element turns about */
+  /* the list cuts off what leaves it, so when curved it reaches this much further on every side than it looks, for the rows' tilt and shift; the slanted fades and the clip below take the extra away again */
+  const Ex = HUDARC ? Math.ceil(Hm / 50) + 6 : 0, Ey = HUDARC ? Math.ceil(w * .04) + 4 : 0; P.classList.toggle("arc", HUDARC); P.setCssProps({ "--rex": Ex + "px", "--rey": Ey + "px" });
+  const b0 = box.offsetTop, bw = box.offsetWidth, bh = box.offsetHeight, bt = b0 + Ey, bb = b0 + bh - Ey, bl = box.offsetLeft, st = box.scrollTop, sx = box.scrollLeft;
   /* each row's place in the panel from layout offsets, which ignore transforms: nothing is flattened to measure it, so a scroll moves rows along the curve
      instead of letting them straighten and swing back (fork). All reads come before any write, so this costs one layout, not one per row */
   const rowsAll = [...box.querySelectorAll(".rcr, .lkg")], geo = rr => { const h_ = rr.offsetHeight; if (!h_) return null; const own = rr.offsetParent === box;
-    return { t: bt + (own ? box.clientTop + rr.offsetTop : rr.offsetTop - box.offsetTop) - st, l: bl + (own ? box.clientLeft + rr.offsetLeft : rr.offsetLeft - box.offsetLeft) - sx, h: h_, w: rr.offsetWidth }; };
+    return { t: b0 + (own ? box.clientTop + rr.offsetTop : rr.offsetTop - b0) - st, l: bl + (own ? box.clientLeft + rr.offsetLeft : rr.offsetLeft - box.offsetLeft) - sx, h: h_, w: rr.offsetWidth }; };
   const G = rowsAll.map(geo), inV = q => q && q.t + q.h > bt + 2 && q.t < bb - 2;
-  rowsAll.forEach((rr, k_) => { const q = G[k_]; if (!q) return; const cy_ = q.t + q.h / 2; rr.setCssProps({ "--rx": (-bow(cy_)).toFixed(1) + "px", "--rr": ang(cy_).toFixed(4) + "rad" }); });
+  rowsAll.forEach((rr, k_) => { const q = G[k_]; if (!q) return; const cy_ = q.t + q.h / 2; place(rr, q.l + q.w, cy_, -bow(cy_), ang(cy_)); });
   /* the left edge hugs the widest row in view: its shifted left end, less the arc's run to the panel's ends */
   let base = 1e9; for (const q of G) { if (!inV(q)) continue; base = Math.min(base, q.l - 12 - bowMax); }
   if (base > 1e8) base = m;
@@ -5859,7 +5864,7 @@ function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clien
   /* the edges come from the panel's own slots, not from whichever rows are in view, so scrolling never reshapes the panel (0.8.287) */
   const scr = box.scrollHeight > box.clientHeight + 1, rin = G.filter(inV);
   const lastIn = rin.length ? rin[rin.length - 1] : null, lastY = scr || !lastIn ? bb - 6 - LH / 2 : lastIn.t + lastIn.h / 2;
-  const aT = ang(bt), aB = ang(lastY + 19); hd.setCssProps({ "--rh": aT.toFixed(4) + "rad" });
+  const aT = ang(bt), aB = ang(lastY + 19);
   const hx = hd.offsetLeft + hd.offsetWidth, hy = hd.offsetTop - 6, lx = xrr(lastY) - 12, ly = lastY + 19;
   const lineY = (ax, ay, a, x) => ay - Math.tan(a) * (ax - x), solve = (ax, ay, a, xf) => { let y = ay; for (let k_ = 0; k_ < 4; k_++) y = lineY(ax, ay, a, xf(y)); return y; };
   const yTR = solve(hx, hy, aT, xrr), yTL = solve(hx, hy, aT, xl), yBR = solve(lx, ly, aB, xrr), yBL = solve(lx, ly, aB, xl);
@@ -5872,11 +5877,18 @@ function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clien
   const dR = solve(hx, bt + 1, aT, xrr), dX = xrr(dR) - 1, dL = solve(hx, bt + 1, aT, xl), dv = `M${f(xl(dL) + 1)} ${f(dL)} L${f(dX)} ${f(lineY(hx, bt + 1, aT, dX))}`, yE = lineY(hx, bt + 1, aT, w), dE = w / 2 + (w / 2 + edge + sh + (yE - mid) * Math.sin(th)) / Math.cos(th);   /* the map's edge, as the turned panel sees it */
   let sv = P.querySelector(":scope > svg.rcbg"); if (!sv) { sv = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.setAttribute("class", "rcbg"); sv.setAttribute("aria-hidden", "true"); P.prepend(sv); }
   sv.setAttribute("width", String(w)); sv.setAttribute("height", String(h)); sv.setAttribute("viewBox", `0 0 ${w} ${h}`); sv.empty();
-  const pa = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pa.setAttribute("d", d); sv.appendChild(pa);
-  const pv = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pv.setAttribute("d", dv); pv.setAttribute("class", "rcdiv"); sv.appendChild(pv);
-  if (view !== "cockpit" && dE > dX) { const px_ = doc.createElementNS("http://www.w3.org/2000/svg", "path"); px_.setAttribute("d", `M${f(dX)} ${f(lineY(hx, bt + 1, aT, dX))} L${f(dE)} ${f(lineY(hx, bt + 1, aT, dE))}`); px_.setAttribute("class", "rcdiv rcext"); sv.appendChild(px_); }
-  hd.setCssProps({ "--rx": "0px", "--rpl": (xl(yTL) + 10).toFixed(1) + "px", "--rpr": Math.max(0, w - xrr(yTR) - 4).toFixed(1) + "px", "--rh": aT.toFixed(4) + "rad" });
-  P.classList.toggle("arc", HUDARC); if (HUDARC) P.setCssProps({ "--rcy": mid.toFixed(1) + "px", "--rsh": (-sh).toFixed(1) + "px", "--rrt": th.toFixed(4) + "rad", "--rmt": aT.toFixed(4) + "rad", "--rmb": aB.toFixed(4) + "rad", "--rmt0": (box.offsetWidth * Math.abs(Math.sin(aT))).toFixed(1) + "px", "--rmb0": (box.offsetWidth * Math.abs(Math.sin(aB))).toFixed(1) + "px" }); }   /* --rmt0, --rmb0: a slanted fade starts at the list's left corner; this moves it in to its right one, so it runs along the line and the edge */
+  const gT = doc.createElementNS("http://www.w3.org/2000/svg", "g"); if (HUDARC) gT.setAttribute("transform", `translate(${(-sh).toFixed(2)} 0) rotate(${(th * 180 / Math.PI).toFixed(3)} ${f(w / 2)} ${f(mid)})`); sv.appendChild(gT);
+  const pa = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pa.setAttribute("d", d); gT.appendChild(pa);
+  const pv = doc.createElementNS("http://www.w3.org/2000/svg", "path"); pv.setAttribute("d", dv); pv.setAttribute("class", "rcdiv"); gT.appendChild(pv);
+  if (view !== "cockpit" && dE > dX) { const px_ = doc.createElementNS("http://www.w3.org/2000/svg", "path"); px_.setAttribute("d", `M${f(dX)} ${f(lineY(hx, bt + 1, aT, dX))} L${f(dE)} ${f(lineY(hx, bt + 1, aT, dE))}`); px_.setAttribute("class", "rcdiv rcext"); gT.appendChild(px_); }
+  place(hd, hx, hd.offsetTop + hd.offsetHeight / 2, 0, aT); hd.setCssProps({ "--rpl": (xl(yTL) + 10).toFixed(1) + "px", "--rpr": Math.max(0, w - xrr(yTR) - 4).toFixed(1) + "px" });
+  for (const g_ of P.querySelectorAll(":scope > .rcgrip, :scope > .rcvgrip")) place(g_, g_.offsetLeft + g_.offsetWidth / 2, g_.offsetTop + g_.offsetHeight / 2, 0, 0);
+  if (!HUDARC) return;
+  /* the list's fades and clip, slanted along the divider and the bottom edge. A CSS gradient counts from the corner it points away from: from() is how far along it a point is */
+  const fT = th + aT, fB = th + aB, in_ = ([x, y]) => [x - bl, y - b0], from = (p, dx, dy) => (p[0] - bw / 2) * dx + (p[1] - bh / 2) * dy + (bw * Math.abs(dx) + bh * Math.abs(dy)) / 2;
+  const tR = in_(T(hx, bt)), bR = in_(T(hx, bb)), at = (x, y, a) => in_(T(x, lineY(hx, y, a, x))).map(v => v.toFixed(1) + "px").join(" ");
+  box.setCssProps({ "--rmt": fT.toFixed(4) + "rad", "--rmt0": from(tR, -Math.sin(fT), Math.cos(fT)).toFixed(1) + "px", "--rmb": fB.toFixed(4) + "rad", "--rmb0": from(bR, Math.sin(fB), -Math.cos(fB)).toFixed(1) + "px",
+    "--rclip": `polygon(${at(xl(bt) - 2, bt, aT)}, ${at(w, bt, aT)}, ${at(w, bb, aB)}, ${at(xl(bb) - 2, bb, aB)})` }); }
 /* Links' rows are buttons in the Recents panel now (0.8.284): the map's own pointer and wheel handlers for them are gone */
 // ---------- Contrails (0.8.56): a breadcrumb trail you can see, subtle ----------
 // Each jump from one note to the next draws itself along a gentle arc (a small rocket can fly it: Display → Contrails → Rocket), leaving a vapor trail: a bright thin core inside a soft
@@ -8867,9 +8879,11 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
         "Pause the map behind the Holodeck": "On: in the Holodeck the map behind your notes holds still. It stops redrawing and stops following the note you're in, and the veil loses its blur, so switching notes costs about what it does in plain Obsidian. The Links HUD still follows your notes. Off (or leaving the Holodeck), the map catches up at once.",
         "Edit mode": "On: a note you pick opens in the map's own editors (the primary note on the left, the support note on the right, orb tabs on top). Off: the map is just the map; a picked note opens in an Obsidian tab beside it.", "Show the way home": "From the note you're on, the fewest links back to Home (or a note you choose).", "Show area and projects selector": "A panel to pick areas and projects; each one picked lights up its notes." };
       const order = [find("Show all links"), find("Book cover shapes"), H("Link colors"), find("Starfield link colors"), find("Collection links in coral"), find("Color all links by Idea Emergence"),
-        H("Heads Up Display"), find("Recents HUD"), find("Show30") || kids.find(c => c.querySelector && c.querySelector('input[type="range"][min="5"]')), HROWS.recIcons, find("Show time since modified"), HROWS.recPv, find("Links HUD"), HROWS.lkOrder, HROWS.lkIcons, find("Show inlink/outlink arrows"), find("Colored names"), HROWS.lkScores, find("Highlight unrequited links"), find("Group property links"), HROWS.lkPv, HROWS.shape, op, tcl,
+        H("Heads Up Display"), HROWS.shape, op, tcl, /* for both HUDs, so above them (fork) */ find("Recents HUD"), find("Show30") || kids.find(c => c.querySelector && c.querySelector('input[type="range"][min="5"]')), HROWS.recIcons, find("Show time since modified"), HROWS.recPv, find("Links HUD"), HROWS.lkOrder, HROWS.lkIcons, find("Show inlink/outlink arrows"), find("Colored names"), HROWS.lkScores, find("Highlight unrequited links"), find("Group property links"), HROWS.lkPv,
         H("Editors"), find("Edit mode"), find("Pause the map behind the Holodeck"), find("Editor theme"), find("Editor mode"), find("Editor see-through"), find("Editor text size"), H("Interface"), find("Note mini-previews"), find("Show orb tab names"),
         H("Wayfinding"), find("Contrails"), kids.find(c => c.querySelector && c.querySelector(".seg") && /Ship/.test(c.innerText || "")), find("Show the way home"), kids.find(c => c.classList.contains("bacto")), kids.find(c => c.classList.contains("bcfind")), H("Sidebar Selection and Customization"), find("Show area and projects selector"), kids.find(c => c.classList.contains("dlink") && /How notes are scored/.test(c.textContent || ""))].filter(Boolean);   /* its own mini header (0.8.317) */
+      for (const el of [HROWS.shape, op]) if (el) { el.classList.remove("ctrrk"); el.classList.add("drow"); }   /* main rows like Editor theme, not a step in under a switch; See-through tabs stays a step in, under HUD opacity (fork) */
+      for (const el of [find("Recents HUD"), find("Links HUD")]) if (el) el.classList.add("hudhead");
       const anchor = kids.find(c => c.classList.contains("thsec")) || null; for (const el of order) P.insertBefore(el, anchor);
       for (const el of order) { if ((el.tagName !== "LABEL" && !el.classList.contains("hudsortrow")) || el.querySelector(".qh")) continue; const t = (el.innerText || el.textContent || "").trim(), k_ = Object.keys(help).find(h => t.startsWith(h)); if (k_) qHelp(el, help[k_]); }
       const here = (el, ok) => { if (el) DROWS.push([el, ok]); }, hud = () => RECON || HUDL;
