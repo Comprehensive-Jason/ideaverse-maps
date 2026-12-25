@@ -8139,7 +8139,7 @@ const savedReady = host.saved ? host.saved.open(pullSaved, !host.embed) : Promis
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
   if (dx) el.setCssProps({ "--popx": `${Math.round(dx)}px` });
-  el.setCssProps({ "--poph": `${Math.max(160, Math.floor(R.bottom - r.top - 8))}px` }); }   // the room below it: a map's settings scroll past that
+  el.setCssProps({ "--poph": `${Math.max(160, Math.floor(R.bottom - r.top - 8))}px` }); }   // the room below it, down to the map's own edge (the window can be much taller): a longer menu scrolls
 // …and again whenever an open one changes size (opening a list inside Filter widens it), so it never grows past the edge
 const popRO = new ResizeObserver(es => { for (const e of es) if (e.target === root) root.querySelectorAll(".mspop:not([hidden])").forEach(placePop); else if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
 popRO.observe(root);   // the map itself changed size with a menu open
