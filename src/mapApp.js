@@ -5673,6 +5673,8 @@ function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); ret
    (a mini switch, on by default), its name and its age. Click a row to open it as the primary note (⌘ a new orb, Shift links it in); the panel stays open. */
 let TABCLR = pref("iv-tabclr", true) !== false; let RECFOOT = 0;   /* how far up from the map's bottom Recents and Links must end: clear of the overview map (fork) */   /* the tucked HUD tabs follow the HUD's opacity (0.8.304; a Display switch since 0.8.309) */
 let RECN = Math.max(5, Math.min(50, +pref("iv-recn", 30) || 30)), RECHV = -1, RECHVEL = null;   /* how many Recents show (Display, 5–50, 0.8.244); the row under the pointer, for ⌘ previews */
+/* the panels' shape (Display → HUD shape, fork): straight, upright cards like the other popups; or curved, both riding one arc down the right edge, as Nick made them */
+let HUDARC = pref("iv-hudarc", false) === true;
 let RECW = +pref("iv-recw", 0) || 0, RECLAY = null, RECLT = 0;   /* RECLAY: lays the rows on the curve and draws the shape; re-run live while the edge is dragged (0.8.260) */   /* Recents width, dragged at its left edge (0.8.257); 0 = 300px */
 const RECLEFT = true; let RECAGE = pref("iv-recage", true) !== false, RECOP = (() => { const v = +pref("iv-recop", 0); return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;   /* new users start at 0% (0.8.329) */ })();   /* down to 0% (0.8.283) */   /* RECOP: Recents' background opacity, % (Display, 0.8.269) */   /* RECAGE: show how long ago each was changed (Display, 0.8.266) */   /* emoji first, titles left-aligned: the way Recents reads now (0.8.263); the switches are gone */   /* RECLEFT: titles left-aligned, so the emojis line up (still on the curve) (0.8.255) */   /* Recents: the emoji before the name and the age at the end (0.8.246) */
 let RECON = pref("iv-recent", true) !== false, RECOPEN = pref("iv-recopen", false) === true, RECV = 0, RECC = { v: "", list: [] }, RECEL = null, LKEL = null, RECPH = 0, RECPOS = "", RECROWS = Math.max(5, Math.min(20, +pref("iv-recrows", 10) || 10)),   /* how many Recents show above Links: 10 to start, 5 to 20 (0.8.290) */ RECTAB = null, RECKEY = "";
@@ -5743,7 +5745,7 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
   for (const P of [RECEL, LKEL]) P.classList.add("sized");   /* always the same width, so they share one left edge on the arc */
-  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECICON + RECLEFT + "|" + EMOV + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDSCORE + HUDICON + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight + ":" + RECFOOT; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
+  const key = L.join(",") + "|" + RECW + "|" + RECAGE + RECICON + RECLEFT + "|" + EMOV + "|" + Math.floor(Date.now() / 60000) + "|" + recShow + lkShow + (D_ ? D_.i + ":" + D_.v : "") + HUDSCORE + HUDICON + HUDTC + HUDGRP + COLLON + JSON.stringify(LKFOLD) + "|" + (recShow ? sel : ""); { const pos = rTop + ":" + lTop + ":" + $("#main").clientHeight + ":" + RECFOOT; if (pos !== RECPOS) { RECPOS = pos; if (key === RECKEY && RECLAY) RECLAY(); } }   /* a move re-lays the rows on the arc without rebuilding (so a drag keeps its grip) */ if (key === RECKEY) return; RECKEY = key;
   const lk0 = LKEL.querySelector(".lkl"), lkNow = D_ ? D_.i : -1, lkTop = lk0 && LKI === lkNow ? lk0.scrollTop : 0; LKI = lkNow;   /* the same note's links redrawn (search opened, a group folded): the list stays scrolled where it was */
   const rc0 = RECEL.querySelector(".rcrec"), rcTop = rc0 ? rc0.scrollTop : 0;   /* and Recents, as Links opens or tucks (fork) */
   RECEL.empty(); LKEL.empty(); LKHV = null; if (HUDHOV >= 0) HUDHOV = -1;
@@ -5833,14 +5835,13 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   if (box && rcTop) box.scrollTop = rcTop;
   RECLAY = () => { if (recShow && hd && box) layPanel(RECEL, hd, box, LH); if (lkShow && lhd && lbox) layPanel(LKEL, lhd, lbox, LH);
     if (both && !RECEL.hidden) { const ph = RECEL.offsetHeight; if (ph && Math.abs(ph - RECPH) > 2) { RECPH = ph; win.requestAnimationFrame(() => { if (!dead) recSync(); }); } } };   /* Links' slot follows Recents' real height */
-  win.requestAnimationFrame(RECLAY); }
+  RECLAY(); win.requestAnimationFrame(() => { if (RECLAY) RECLAY(); }); }   /* right away, so the rebuilt rows are never painted without their outline and tilt (fork); once more next frame, for a panel that had no size yet */
 /* lay one HUD panel on the shared arc (0.8.287): the arc belongs to the map, centered on its height, so Recents and Links ride one curve. The arc is one large circle (fork): a panel turns as a whole
    to sit square on it (th, sh), and inside it each row shifts and tilts by the little that's left (bow, ang), so every corner is square and the gap between the panels stays even.
    That turn is worked out here and given to the outline, the header, and each row (T, place), never set in CSS on the panel or the list: the browser draws those flat and turns the picture, which blurs every letter;
    the panel's edges follow the rows (top parallel to the header, bottom under the last row in view), with a hairline divider under the header */
-/* the panels' shape (Display → HUD shape, fork): straight, upright cards like the other popups; or curved, both riding one arc down the right edge, as Nick made them */
-let HUDARC = pref("iv-hudarc", false) === true;
-function layPanel(P, hd, box, LH){ if (!P || P.hidden) return; const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
+function layPanel(P, hd, box, LH){ if (!P || P.hidden || !hd.isConnected) return;   /* a list already replaced has no sizes, and would draw the outline wrong */
+  const w = P.clientWidth, h = P.clientHeight; if (!w || !h) return;
   const oy = P.offsetTop, edge = Math.max(0, $("#main").clientWidth - P.offsetLeft - P.offsetWidth - (parseFloat(P.style.getPropertyValue("--hr")) || 0)), Hm = ($("#main").clientHeight || h) + $("#trail").offsetHeight, m = 4, f = v => v.toFixed(1);
   /* the circle, 7 times as wide as the map is tall. pm: how far the panel's middle is below the map's; past that, mid: the panel's own middle (for Recents, the middle it has with Links open, so it holds still as Links opens and tucks), th: its turn, sh: its shift left.
      bow, ang: what's left of the shift and the tilt at a height inside the panel. All 0 when the shape is straight */
