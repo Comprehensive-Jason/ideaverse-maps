@@ -8138,9 +8138,11 @@ const savedReady = host.saved ? host.saved.open(pullSaved, !host.embed) : Promis
 // every popover stays inside the map: when one opens, nudge it sideways if it would spill past either edge
 function placePop(el){ el.setCssProps({ "--popx": "0px" }); const R = root.getBoundingClientRect(), r = el.getBoundingClientRect();
   let dx = 0; if (r.right > R.right - 8) dx = R.right - 8 - r.right; if (r.left + dx < R.left + 8) dx = R.left + 8 - r.left;
-  if (dx) el.setCssProps({ "--popx": `${Math.round(dx)}px` }); }
+  if (dx) el.setCssProps({ "--popx": `${Math.round(dx)}px` });
+  el.setCssProps({ "--poph": `${Math.max(160, Math.floor(R.bottom - r.top - 8))}px` }); }   // the room below it: a map's settings scroll past that
 // …and again whenever an open one changes size (opening a list inside Filter widens it), so it never grows past the edge
-const popRO = new ResizeObserver(es => { for (const e of es) if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
+const popRO = new ResizeObserver(es => { for (const e of es) if (e.target === root) root.querySelectorAll(".mspop:not([hidden])").forEach(placePop); else if (!e.target.hidden && e.contentRect.width > 0) placePop(e.target); });
+popRO.observe(root);   // the map itself changed size with a menu open
 const popObs = new MutationObserver(ms => { let st = false;
   for (const m of ms) { const t = m.target; if (m.attributeName === "hidden" && t.classList.contains("mspop") && !t.hidden) { placePop(t); popRO.observe(t); }
     if (t.id === "drawer" || t.id === "legend" || t.id === "focusbar" || t.classList.contains("qx")) st = true; }
@@ -9180,7 +9182,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
     const STW = doc.createElement("div"); STW.className = "ms mapsetms"; const ST = STW.createEl("button", { cls: "tbb tbi mapset", attr: { id: "mapsetbtn", type: "button", "aria-haspopup": "true", "aria-expanded": "false" } });
     setIcon(ST, "settings"); SM.insertBefore(STW, MB.nextSibling); STW.appendChild(mo);
     POPS.push(["#mapsetbtn", "#mapopts", ".mapsetms"]);
-    const openSet = () => { closePops("#mapopts"); if (typeof closeColl === "function") closeColl(); if (!fillMO()) return; mo.setAttribute("aria-description", VN() + " settings"); mo.hidden = false; ST.setAttribute("aria-expanded", "true"); if (!moL.hidden && $("#laygrp").getBoundingClientRect().height < 4) moL.hidden = true; };
+    const openSet = () => { closePops("#mapopts"); if (typeof closeColl === "function") closeColl(); if (!fillMO()) return; mo.setAttribute("aria-description", VN() + " settings"); mo.hidden = false; mo.scrollTop = 0; ST.setAttribute("aria-expanded", "true"); if (!moL.hidden && $("#laygrp").getBoundingClientRect().height < 4) moL.hidden = true; };
     ST.onclick = e => { e.stopPropagation(); if (!mo.hidden) closePops(); else openSet(); };
     { const s0 = syncTB; syncTB = () => { s0(); const t_ = VN() + " settings"; ST.title = t_; ST.setAttribute("aria-label", t_); STW.hidden = !(variants() || hasLay() || emoGen() || view === "compass" || view === "arena" || view === "kandinsky" || view === "cockpit" || view === "mosaic" || view === "treemap"); }; }   // Compass's Relevance and the folder colors live in the gear too
     MB.onclick = e => { e.stopPropagation(); if (!MP.hidden) closePops(); else openMaps(); };

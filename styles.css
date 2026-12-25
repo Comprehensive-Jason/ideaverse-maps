@@ -656,7 +656,8 @@ body.is-phone .ivm.kb header .results{max-height:min(320px, 45vh);overflow-y:aut
 .ivm header.tb2 .fsec #themeseg{order:0}
 .ivm header.tb2 .tbpop .pn,.ivm header.tb2 .mapopts .pn{font-size:12px;color:var(--muted);margin:4px 2px 0}
 /* the current map's menu: its variants, then its own options */
-.ivm header.tb2 .mapopts{width:300px;overflow:visible;max-height:none}
+.ivm header.tb2 .mapopts{width:300px;max-height:var(--poph,70vh);overflow:hidden auto;overscroll-behavior:contain}   /* longer than the room below it (the Ship's), it scrolls; --poph comes from placePop */
+.ivm header.tb2 .mapopts > *{flex-shrink:0}
 .ivm header.tb2 .mapopts .mosec{position:static;display:flex;flex-direction:column;gap:4px;border:0;padding:0;box-shadow:none;background:none;width:auto;max-height:none;translate:none}
 .ivm header.tb2 .mapopts .mosec[hidden]{display:none}
 .ivm header.tb2 .mapopts .mosec > .pt{display:none}
@@ -1089,7 +1090,7 @@ body.is-phone .ivm .wm-name{display:none}
 .ivm #vmorepop .mexp summary{display:flex;align-items:center;gap:6px}
 .ivm #vmorepop .mexp summary .mic{width:14px;height:14px}
 .ivm #vmorepop .mexp summary .mic svg{width:14px;height:14px}
-.ivm.ivm #vmorepop #mapopts.moin{position:static;width:auto;max-width:none;margin:2px 0 6px 20px;padding:4px 8px 6px 10px;border:0;border-left:2px solid var(--line);border-radius:0;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.ivm.ivm #vmorepop #mapopts.moin{position:static;max-height:none;overflow:visible;width:auto;max-width:none;margin:2px 0 6px 20px;padding:4px 8px 6px 10px;border:0;border-left:2px solid var(--line);border-radius:0;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .ivm.ivm #vmorepop .chip{justify-content:flex-start;text-align:left}
 .ivm.ivm header.tb2 #vsegms{flex:none}
 .ivm header.tb2 #vmore .vmn{max-width:150px;overflow:hidden;text-overflow:ellipsis}
