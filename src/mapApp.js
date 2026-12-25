@@ -1184,7 +1184,7 @@ function setView(v){ if (v === "posters" || v === "people") v = "builder"; if (v
   root.querySelectorAll("#vseg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tabOf())));
   root.dataset.view = view; syncTimebar(); root.dataset.dome = domeOn() || sphOn() || geo3On() ? "1" : "";
   if (yrNarrow() || (HASTAGS && TMOFF.size) || EXTS.length) { computeVis(); layoutACE(); layoutTime(); layoutProp(); updateCounts(); }
-  syncRange(); legend(); morph(!SFJUMP, () => fitTarget()); SFJUMP = false;   /* the trip back from the Starship lands at once, behind the dark, so the chart can pull back out (0.8.228) */
+  syncRange(); legend(); placeAnitab(); morph(!SFJUMP, () => fitTarget()); SFJUMP = false;   /* the trip back from the Starship lands at once, behind the dark, so the chart can pull back out (0.8.228) */
   { const bb = root.querySelector(`#vseg button[data-v="${view}"]`); if (bb && isPhone()) bb.scrollIntoView({inline:"nearest", block:"nearest"}); }
 }
 function setMode(m){
@@ -7470,14 +7470,14 @@ let ckwmSync = () => {};
   atab.onclick = () => setC(false);
   placeAnitab = () => { const lt = $("#legtab"), lg = $("#legend"), m = cv.parentElement.getBoundingClientRect(); let b = 14;
     if (lt && !lt.hidden && lt.offsetParent) b = m.bottom - lt.getBoundingClientRect().top + 8;
-    else if (lg && !lg.classList.contains("collapsed") && lg.offsetParent) b = m.bottom - lg.getBoundingClientRect().top + 8;
+    else if (lg && !lg.classList.contains("collapsed") && lg.offsetParent) { const q = lg.getBoundingClientRect(); b = m.bottom - (view === "cockpit" ? q.bottom - 75 : q.top) + 8; }   /* the Starship covers the Legend: only its tab's height is left free there */
     else if (TRTAB && !TRTAB.hidden && TRTAB.offsetParent) b = m.bottom - TRTAB.getBoundingClientRect().top + 8;   // never over the trail's tab
     atab.style.bottom = Math.round(b) + "px"; $("#main").setCssProps({ "--anb": Math.round(b) + "px" }); };
   const avail = s_ => !s_[2].hidden, running = s_ => /❚❚|■/.test(s_[3].textContent);
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
     const r = SECS.some(running); if (dock.classList.contains("running") !== r) { dock.classList.toggle("running", r); atab.classList.toggle("running", r); } };
   const mo = new MutationObserver(sync); for (const s_ of SECS) { mo.observe(s_[3], { childList: true, characterData: true, subtree: true }); mo.observe(s_[2], { attributes: true, attributeFilter: ["hidden", "class"] }); }
-  const setC = (c, still) => { dock.classList.toggle("collapsed", c); if (still) dock.hidden = c; else slide(dock, c, "left"); atab.hidden = !c; if (c) placeAnitab(); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
+  const setC = (c, still) => { dock.classList.toggle("collapsed", c); $("#main").classList.toggle("dock-open", !c); if (still) dock.hidden = c; else slide(dock, c, "left"); atab.hidden = !c; placeAnitab(); const t = c ? "Show animations" : "Tuck animations away"; col.setAttribute("aria-label", t); col.title = t; save("iv-acol", c); };
   col.onclick = () => setC(!dock.classList.contains("collapsed"));
   // like the legend: a click on the dock's empty space tucks it away
   dock.addEventListener("click", e => { if (!e.target.closest("button, input, select, label, a, .seg, #tourctl, #tldate")) setC(true); });
@@ -7567,6 +7567,7 @@ function legend(){
   if (view === "chord") $("#legend").createDiv({ text: chordBy === "time" ? "Arcs by year, clockwise from 12 o'clock (⚙ → Arcs by Folders for one arc per folder)." : "Arcs by folder (⚙ → Arcs by Time for one arc per year).", attr: { style: "margin-top:4px;opacity:.85;max-width:300px;white-space:normal" } });
   if (domeOn()) $("#legend").createDiv({ text: view === "emergence" ? "Planetarium: you stand at the center. Level 5 is the North Pole, Level 1 the South Pole; " + (mode === "ace" ? "your folders" : "time") + " runs around you. Drag to look around, scroll to zoom, ⤢ to face forward." : view === "gravity" ? "Dome: you stand at the center. Home and the hubs are overhead; the levels drop toward the horizon. Drag to look around, scroll to zoom, ⤢ to face forward." : "Dome: you stand at the center. Time runs around you; folders run from the North Pole (+) to the South Pole (x), with the equator halfway through your notes. Drag to look around, scroll to zoom, ⤢ to face forward.", attr: { style: "margin-top:4px;opacity:.85;max-width:300px;white-space:normal" } });
 }
+new ResizeObserver(() => { if (!dead) placeAnitab(); }).observe($("#legend"));   // another map's legend, or its long explanation unfolding: Animations stays right above it (fork)
 $("#legend").addEventListener("click", () => setLegend(false));   // a click anywhere on the legend tucks it away
 // Dark was retired (Oct 25–26): LYT Mode is the dark theme, so a dark Obsidian gets LYT Mode until a theme is picked
 { const db_ = root.querySelector('#themeseg button[data-th="dark"]'); if (db_) db_.remove(); }
