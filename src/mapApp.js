@@ -3,7 +3,8 @@
 import { Menu, Notice, Platform, sanitizeHTMLToDom, setIcon } from "obsidian";
 import { ACE, foldCarry, folderGroup, folderHues, folderOrder, foldStatus, groupOf as folderOf, hasTag, isTag, parseDay, statusSet } from "./scan.js";
 import { placeSense, quadAt, QUADS, readSense } from "./sense.js";
-import { LEAD_EMO, LINKHELP, LVGRAD, setCover } from "./spot.js";
+import { LINKHELP, LVGRAD, setCover } from "./spot.js";
+import { LEAD_EMO, emojiRules, noteEmoji } from "./emoji.js";
 import { MK_CLASSIC, MK_DEFAULT, mkDefs, mkRender, mkSvg, mkValid } from "./mark.js";
 
 export const VIEWS_ON = ["cockpit", "kandinsky", "arena", "compass", "emergence", "spacetime", "gravity", "stars", "sense", "chord", "quincunx", "shelf", "tree", "treemap", "skyline", "planet", "lincal", "spiral", "lifeline", "posters", "builder", "graph", "mosaic", "people", "ideaverse"];   // Space-Time, the domes and Chord are reached through ⋯ → Experimental; ARC stays in the lab
@@ -110,9 +111,8 @@ const setEmoOn = (v, on) => { EMON = { ...EMON, [ekey(v)]: !!on }; save("iv-emon
 // the maps where an emoji reads well in place of a dot (0.7.60); not where notes are boxes, tiles or books (Treemap, Mosaic, Bookshelf, Skyline), cards (Base Builder, Posters) or Corona's sphere (Chord, Corona and Tesla are one map, "chord", in three shapes)
 const EMOK = new Set(["lincal", "emergence", "spacetime", "sense", "gravity", "stars", "graph", "ideaverse", "chord", "spiral", "lifeline", "tree"]);
 const emoAny = () => Object.keys(EMON).some(k_ => EMON[k_] === true);
-// Display → Assign emojis (0.7.57): folder → emoji, kept with your saved views; a note takes the emoji of its deepest folder that has one,
-// and only a note with none falls back to the base column (Settings → Colors and labels)
-const emos = o => Object.assign(Object.create(null), o);   // folder → emoji, any folder name (no prototype)
+// Settings → Colors and labels → Folder and tag emojis (Display → Assign emojis until the fork moved it): folder or #tag → emoji, kept with your saved views. noteEmoji in emoji.js says which one a note takes
+const emos = o => Object.assign(Object.create(null), o);   // any folder name (no prototype)
 let EMOF = emos(host.saved ? host.saved.get().emojis : {});
 let EMOI = null, EMOV = 0, EMOTRY = false;   // note index → its emoji; EMOV bumps whenever they change; EMOTRY: the base has been asked for
 /* collection links on the map (0.8.296): a picked note's collections (Concepts, Things…) draw as coral links,
@@ -124,13 +124,14 @@ const CIDX = new Map(); N.forEach((d, i) => { if (d.archive) return; const k_ = 
 const collOf = (i, any) => { if (!(COLLON || any) || i < 0) return []; const r_ = []; for (const c of N[i].collections || []) { const j = CIDX.get(String(c).replace(/^\[\[|\]\]$/g, "").split("/").pop().toLowerCase()); if (j != null && j !== i && !r_.includes(j)) r_.push(j); } return r_; };
 let COLLS = { i: -2, s: new Set() }; const collSet = i => { if (COLLS.i !== i) COLLS = { i, s: new Set(collOf(i, true)) }; return COLLS.s; };
 let VISV = 0, RECCK = true, NARW = null;   // VISV bumps whenever what shows changes (Recent caches by it); NARW: what was open before a desktop pane went narrow, null while it's wide (fork; see narrowSync)
-const emoBuild = () => { EMOV++; const has = Object.keys(EMOF).length > 0;
-  EMOI = N.map(d => { const m0 = LEAD_EMO.exec(String(d.title || "")); if (m0) return m0[1];   /* an emoji leading the file name wins (0.9.102) */ if (has) { let q = d.path; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); if (EMOF[q]) return EMOF[q]; } } return EMO ? EMO.get(d.path) : undefined; }); };
+const EMOWN = !!(host.tagEmojis && host.tagEmojis()), EMOST = statusSet(host.statusTags ? host.statusTags() : []);   // Settings → Emojis from tags, and the status levels it skips
+const emoSet = () => EMOWN || Object.keys(EMOF).length > 0;   // there are emojis without a base
+const emoBuild = () => { EMOV++; const by = { rules: emojiRules(EMOF), own: EMOWN, status: EMOST, base: EMO }; EMOI = N.map(d => noteEmoji(d, by) || undefined); };
 emoBuild();
 /* the HUDs and the Starship ask for the base's emojis themselves, so they never wait for a map's own Show emojis. EMOI alone can't tell: it holds folder and file name emojis from the start (fork) */
 const emoNeed = () => { if (EMO || EMOTRY) return; EMOTRY = true; void loadEmo().then(() => { if (!dead) { draw(); recSync(); } }); };   /* recSync too: the Starship draws without it */
-const loadEmo = async () => { if (!host.emojis) return Object.keys(EMOF).length ? "" : "Emoji labels need a newer Obsidian"; if (emoBusy) return emoBusy; emoBusy = (async () => { const r = await host.emojis(); emoBusy = null;
-  if (r.err) { EMO = null; emoBuild(); return Object.keys(EMOF).length ? "" : `Couldn't read emojis: ${r.err}`; } EMO = new Map(Object.entries(r.map)); emoBuild(); return ""; })(); return emoBusy; };
+const loadEmo = async () => { if (!host.emojis) return emoSet() ? "" : "Emoji labels need a newer Obsidian"; if (emoBusy) return emoBusy; emoBusy = (async () => { const r = await host.emojis(); emoBusy = null;
+  if (r.err) { EMO = null; emoBuild(); return emoSet() ? "" : `Couldn't read emojis: ${r.err}`; } EMO = new Map(Object.entries(r.map)); emoBuild(); return ""; })(); return emoBusy; };
 // Linear Calendar with Show emojis: a note's emoji takes the place of its dot, bigger the higher its level; notes with no emoji keep their dot
 // where emojis replace dots: Linear Calendar (its own switch) and Emergence with Space-Time (theirs, 0.7.56)
 const emoOK = () => EMOK.has(view) && !(view === "chord" && CSPH === "out") && !DOME[view];
@@ -2801,7 +2802,7 @@ function ckSFDraw(g, W, VH, cx, cy, F, font){ const sf = ckSF(), dpr = win.devic
   const cyw = Math.cos(CK.yaw), syw = Math.sin(CK.yaw), cp = Math.cos(CK.pitch), sp = Math.sin(CK.pitch), [X0, Y0, Z0] = CK.P;
   /* the star under the pointer (0.8.98): only when the pointer has rested, the ship isn't racing and nothing else is under it; within 9 px */
   const hm = CK.mouse && !CK.drag && !CK.auto && Math.abs(CK.v) < 500 && win.performance.now() - CK.mouseT > 140 && CK.hovS < 0 && !CK.mouseOnPanel ? CK.mouse : null; let hb = 81, hi = -1, hp = null;
-  /* emojis (0.8.102): a note with an emoji (Display → Assign emojis, or the base column) shows it in place of its star once it's near enough to read */
+  /* emojis (0.8.102): a note with an emoji (a folder emoji, or the base column) shows it in place of its star once it's near enough to read */
   const emoL = CKX.emo && EMOI ? [] : null;
   const TLp = senseT != null, tnow = performance.now(), flash = [];   /* the Timelapse in the Starship (0.8.348): only the notes made by the date show; each new one flares as it's born */
   for (let i = 0; i < n; i++) { if (!vis[i] || (TLp && !born(i) && i !== ck)) continue; const dx = P[3 * i] - X0, dy = P[3 * i + 1] - Y0, dz = P[3 * i + 2] - Z0, xc = cyw * dx - syw * dz, z1 = syw * dx + cyw * dz, yc = cp * dy - sp * z1, zc = sp * dy + cp * z1;
@@ -4705,9 +4706,10 @@ function fitTarget(){ const f = fitTarget0(); if (!CAPFIT) return f; const a = c
 // the room the open Legend and Animations dock take on the left (desktop); tucked away, just their tabs. Fit all used to keep 400 px free
 // whatever was open, leaving Ideaverse, Obsidian, Treemap, Mosaic and the rest small and pushed right
 let EDLW = 0;   // the primary note's width, when it's open
-function leftCol(){ if (isPhone()) return 0; if (EDLW) return EDLW; const c = cv.getBoundingClientRect(); let r = 40;
+function leftCol(){ if (isPhone()) return 0; if (EDLW && !LEDGEX) return EDLW; const c = cv.getBoundingClientRect(), r0 = LEDGEX + 40; let r = r0;
   for (const el of [$("#legend"), $("#animdock")]) { if (!el || el.hidden || el.classList.contains("collapsed")) continue; const b = el.getBoundingClientRect(); if (b.width > 0) r = Math.max(r, b.right - c.left + 12); }
-  return Math.min(r, 400); }
+  if (LEDGEX && W - sideW() - r < 360) return r0;   /* beside the open primary note the map needs the room more: it runs under them */
+  return Math.min(r, LEDGEX + 400); }
 function fitTarget0(){ const pad = 56;
   if (globeOn()) { const lc = leftCol(), vw = W - sideW() - lc; return {k: .44*Math.min(vw, H)/(CS_R*1.08), tx: lc + vw/2, ty: H/2}; }
   if (expOn()) { const lc = leftCol(), vw = W - sideW() - lc - ((view === "compass" || view === "arena") && EDS && !EDS.right.el.hidden ? W - sideW() - edRect("right").x : 0), b = expBox, bw = b.x1 - b.x0, bh = b.y1 - b.y0, kk = Math.min((vw - pad)/bw, (H - pad)/bh);   // beside the bars' column
@@ -4739,7 +4741,7 @@ let raf = 0; function draw(){ if (HOLOPAUSE && typeof holoOn === "function" && h
 // paint now, not next frame: a resized canvas is blank until it's drawn again, and waiting a frame showed that blank (the map blinked when the top bar tucked away)
 function drawNow(){ if (HOLOPAUSE && typeof holoOn === "function" && holoOn()) return; if (raf) { win.cancelAnimationFrame(raf); frames.delete(raf); raf = 0; } render(); }
 function animateTo(t){ const k0=k, x0=tx, y0=ty, t0=performance.now(), dur=420, mid = morphId;
-  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+  const step = now => { if (camBusy && camBusy !== mid) return; const p = Math.max(0, Math.min(1,(now-t0)/dur)), e = 1-Math.pow(1-p,3);   /* a frame can carry a time from before the glide began: below 0 the zoom turned negative and the map stuck there (fork) */
     k = k0 + (t.k-k0)*e; tx = x0 + (t.tx-x0)*e; ty = y0 + (t.ty-y0)*e; render(); if (p<1) RAF(step); };
   RAF(step); }
 let sphTw = 0, sphTurning = false;
@@ -5016,7 +5018,7 @@ function render(){
   drawSlotX();
   drawContrails();
   drawLive();
-  for (const o of Object.values(EDS)) o.place(); placeOrbs();
+  for (const o of Object.values(EDS)) o.place(); leftEdge(); placeOrbs();
   drawPreviews();
 
   orbWake();   // Star Chart's turning orbits run on their own layer (starts or stops it)
@@ -5664,7 +5666,7 @@ function drawHudLinks(){ HUDBOX = null; if (view === "cockpit") { hudPv(-1); ret
   if (HUDHOV >= 0 && LKHV && LKHV.isConnected && vis[HUDHOV]) { const q = LKHV.getBoundingClientRect(); ctx.save(); ctx.globalAlpha = .6; ctx.strokeStyle = css.accent || css.ink || "#ddd"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(q.left - c.left + 2, q.top + q.height / 2 - c.top); ctx.lineTo(sx(X[HUDHOV]), sy(Y[HUDHOV])); ctx.stroke(); ctx.restore(); } }
 /* ---------- Recent (0.8.235): the notes changed most lately, newest first, in the upper right,
-   in the HUD's own style (the same gentle arc, a hairline border round it). About ten show; the wheel scrolls on to thirty. A note's emoji (Display → Assign emojis,
+   in the HUD's own style (the same gentle arc, a hairline border round it). About ten show; the wheel scrolls on to thirty. A note's emoji (a folder emoji,
    or the base column) leads its row, its age trails it. Click to open it as the primary note; the header tucks it away. Above the Links HUD when both are on */
 /* ---------- Recents (0.8.237): the notes changed most lately,
    newest first, behind a tab on the map's right edge, above the Links tab. It opens a small panel (a hairline border, its own scroll): each row its emoji
@@ -6235,7 +6237,7 @@ function makeEd(kind){
   const tab = side ? $("#main").createEl("button", { cls: "dtab edtab edtab-" + kind, attr: { "aria-label": "Show the editor", title: "Show the editor" } }) : null; if (tab) tab.hidden = true;
   const o = { kind, el, nav, strip, drop, open_: "", sub_: "", ed: null, path: null, key: "", pb, col: side && pref("iv-edcol-" + kind, false) === true,
     tabSync(){ if (!tab) return; const on = o.col && !!o.path; tab.hidden = !on; if (!on) return; const nm = t.textContent || "";
-      tab.setText((kind === "left" ? "›  " : "‹  ") + (nm.length > 40 ? nm.slice(0, 39) + "…" : nm)); if (kind === "right") tab.style.right = sideW() + "px"; if (kind === "right") stackTabs(); },
+      tab.setText(nm.length > 40 ? nm.slice(0, 39) + "…" : nm); if (kind === "right") tab.style.right = sideW() + "px"; if (kind === "right") stackTabs(); },
     collapse(c){ o.col = c; save("iv-edcol-" + kind, c); if (o.path) { el.hidden = c; o.key = ""; o.place(); } o.tabSync(); edFree(); if (!c && o.ed) { o.ed.resize(); } draw(); },
     place(){ o.tabSync(); if (el.hidden) return; const r = edRect(kind), c = cv.getBoundingClientRect(), pr = (el.offsetParent || el.parentElement).getBoundingClientRect(), key = [r.x, r.y, r.w, r.h, c.left - pr.left, c.top - pr.top].join(); if (key === o.key) return; o.key = key;
       el.style.left = (c.left - pr.left + r.x) + "px"; el.style.top = (c.top - pr.top + r.y) + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px"; if (o.ed) o.ed.resize(); },
@@ -6243,7 +6245,7 @@ function makeEd(kind){
     async open(i){ const p = N[i].path, prevP = o.path; if (!o.ed) { o.ed = host.editCard(); body.appendChild(o.ed.el); }
       const nw = o.path !== p; o.path = p; t.setText(N[i].title); if (nw) { o.open_ = ""; o.sub_ = ""; } fillStrip(o, i); edLook(el); const was = el.hidden; el.hidden = o.col; o.key = ""; o.place(); if (was !== el.hidden) edFree();
       if (kind === "right" && nw) { supHist(p); hudFollow(i); if (holoOn()) supTab(i, prevP); }   /* in the Holodeck every note beside you has a tab (0.9.42) */   /* a note that opens beside is the active one: the HUD, and in Focus the graph, follow it (0.9.28) */
-      if (nw) { await o.ed.open(p); o.ed.resize(); propKeep(el); } } };
+      if (nw) { const ed_ = o.ed; await ed_.open(p); if (o.ed !== ed_) return; /* closed while the note was loading (Edit mode flipped off) */ ed_.resize(); propKeep(el); } } };
   /* drag a title bar onto the other note and they swap (0.9.42): a plain click still tucks it away */
   { let hd_ = null, swallow = false;
     hd.addEventListener("pointerdown", e => { if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest("button") || !o.path) return; hd_ = { x: e.clientX, y: e.clientY, on: false, gh: null, tgt: null };
@@ -6351,9 +6353,25 @@ function histGo(d_){ const q = HPOS + d_; if (q < 0 || q >= HIST.length) return;
   /* in Focus, back and forward go to a note outside the focused links too, and the focus moves with you (0.9.38) */
   if (!vis[i] && focus >= 0 && visNoFocus(i)) { HPOS = q; HNAV = HIST[q]; setFocus(i); syncNav(); return; }
   if (!vis[i]) { new Notice(`${N[i].title} is filtered out of this map.`); return; } HPOS = q; HNAV = HIST[q]; select(i); syncNav(); }
-function edFree(){ holoSync(); EDLW = !EDS.left.el.hidden ? edRect("left").x + edRect("left").w + 12 : 0; for (const o of Object.values(EDS)) { o.key = ""; o.place(); } }
+function edFree(){ holoSync(); EDLW = !EDS.left.el.hidden ? edRect("left").x + edRect("left").w + 12 : 0; for (const o of Object.values(EDS)) { o.key = ""; o.place(); } leftEdge(); }
+/* with the primary note open, the left edge's things (the Legend and Animations, open or tucked, and the trail's tab) line up along its right edge instead of under it (fork).
+   styles.css moves them by --edl; --edw is the most an open one may be wide there, short of the zoom buttons, the support note, or an open Recents or Links. Too little map left beside the note for
+   any of that (.edtight): they wait, hidden, until it's tucked. In the Holodeck they stay behind the veil, where they were */
+let LEDGE = "", LEDGEX = 0;   /* LEDGEX: how far they moved, in the canvas's px; 0 while they sit at the map's own edge */
+function leftEdge(){ const M = $("#main"); if (!EDS || !M) return; const on = !EDS.left.el.hidden && !holoOn(); let x = 0, w = 0, tight = false, over = false; LEDGEX = 0;
+  if (on) { const r = edRect("left"), sup = !EDS.right.el.hidden, free = (sup ? edRect("right").x : W - sideW()) - r.x - r.w; tight = free < 320;
+    if (!tight) LEDGEX = r.x + r.w; x = Math.round(cv.getBoundingClientRect().left - M.getBoundingClientRect().left + r.x + r.w);
+    w = free - (sup ? 28 : 90); for (const P of [RECEL, LKEL]) if (P && !P.hidden && P.offsetLeft) w = Math.min(w, P.offsetLeft - x - 28); over = w < 280; w = Math.round(Math.max(280, w)); }
+  const key = [on, x, w, tight, over].join(); if (key === LEDGE) return; LEDGE = key;
+  M.classList.toggle("edopen", on && !tight); M.classList.toggle("edtight", tight); M.classList.toggle("edover", over && !tight);   /* no room short of Links: over it, not under */
+  M.setCssProps({ "--edl": x + "px", "--edw": w + "px" }); placeAnitab(); }
 function panBack(){ if (PANAUTO && EDS.left.el.hidden) { PANAUTO = false; setCollapsed(false, true); } }   // the note panel returns when the primary note closes
 function closeEds(){ for (const o of Object.values(EDS)) o.close(); panBack(); }
+// Display → Edit mode, switched in place (fork): it used to rebuild the whole map, which blinked, slid the tucked panels out and back, and let go of the note you were on
+function editMode(on){ if (on === EDITM) return; const held = HOLOPAUSE && holoOn(); EDITM = on; save("iv-editm", on); orbKey = "";
+  if (!on) { closeEds(); if (held) holoCatchUp(); }   /* a map paused behind the Holodeck missed your last moves */
+  else if (edOn() && sel >= 0 && vis[sel]) { tabTake(sel); void openMain(sel); }   /* the note you're on opens, as if you had just picked it */
+  edFree(); syncOrbs(); cmpSync(); arenaSync(); if (view === "compass") refitSoon(); draw(); }
 async function openMain(i){ if (!edOn() || i < 0 || !vis[i]) { EDS.left.close(); if (!edOn()) EDS.right.close(); if (PANAUTO) { PANAUTO = false; setCollapsed(false, true); } return; }
   const m = edMain();
   if (m.el.hidden && !m.col && !drawerCollapsed) { PANAUTO = true; setCollapsed(true, true); }   // the editor shows the note: the note panel tucks away (its tab brings it back)
@@ -7454,7 +7472,7 @@ let ckwmSync = () => {};
     if (lt && !lt.hidden && lt.offsetParent) b = m.bottom - lt.getBoundingClientRect().top + 8;
     else if (lg && !lg.classList.contains("collapsed") && lg.offsetParent) b = m.bottom - lg.getBoundingClientRect().top + 8;
     else if (TRTAB && !TRTAB.hidden && TRTAB.offsetParent) b = m.bottom - TRTAB.getBoundingClientRect().top + 8;   // never over the trail's tab
-    atab.style.bottom = Math.round(b) + "px"; };
+    atab.style.bottom = Math.round(b) + "px"; $("#main").setCssProps({ "--anb": Math.round(b) + "px" }); };
   const avail = s_ => !s_[2].hidden, running = s_ => /❚❚|■/.test(s_[3].textContent);
   const sync = () => { for (const s_ of SECS) { const w = s_[4], h = !avail(s_), r = running(s_); if (w.hidden !== h) w.hidden = h; if (w.classList.contains("run") !== r) w.classList.toggle("run", r); }
     const r = SECS.some(running); if (dock.classList.contains("running") !== r) { dock.classList.toggle("running", r); atab.classList.toggle("running", r); } };
@@ -7674,13 +7692,12 @@ let { views, groups: vgroups, tours } = host.saved ? host.saved.get() : { views:
 let curView = "";
 // your own groups of views, in your order; a view names its group in v.group, and one with none sits under the groups
 const put = part => { if (host.saved) host.saved.put(part, pullSaved); }, saveGroups = () => put({ groups: vgroups }), saveViews = () => put({ views }), saveTours = () => put({ tours });
-const saveEmo = o => { EMOF = o; put({ emojis: EMOF }); emoBuild(); draw(); };   // o: a new object
 /** The views changed outside this map: another map, another device, or the views file. What has the same name stays the same object,
     so a rename, a drag or a tour under way goes on with it; the list redraws once a rename or a drag is over. */
 function pullSaved(){ const s = host.saved.get(), emo = JSON.stringify(s.emojis) !== JSON.stringify(EMOF);
   const into = (was, now) => now.map(x => { const o = was.find(y => y.name === x.name); if (!o) return x; for (const k_ of Object.keys(o)) delete o[k_]; return Object.assign(o, x); });
   views = into(views, s.views); vgroups = into(vgroups, s.groups); tours = into(tours, s.tours);
-  if (emo) { EMOF = emos(s.emojis); emoBuild(); draw(); if (FUI.emo) FUI.emo(); }
+  if (emo) { EMOF = emos(s.emojis); emoBuild(); RECKEY = ""; recSync(); draw(); }
   const a = doc.activeElement; if (VDRAG || a && a.tagName === "INPUT" && $("#vlist").contains(a)) vLate = true; else renderViewList(); renderTourList(); syncFolderBtn(); }
 const hasFolder = () => !host.savedFolder || !!host.savedFolder();
 async function ensureFolder(){ if (hasFolder()) return true; const d = await host.pickSavedFolder(); syncFolderBtn(); return !!d; }
@@ -8702,9 +8719,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   alCb.onchange = () => { if (alCb.checked !== showAll) $("#alllinks").click(); };
   /* Edit mode became the map's way of working (0.8.214): its switch and the indented group are gone, and what it held sits at the top level:
      the editor's theme and opacity together, note mini-previews, and orb tab names (orb tabs themselves are always on) */
-  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map rebuilds itself to match */
+  /* Edit mode, back as a switch (0.9.18): off, picking a note opens it in an Obsidian tab beside the map, as before Edit mode; the map stays as it is and only the editors come and go (editMode) */
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = EDITM; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Edit mode" });
-    cb.onchange = () => { save("iv-editm", cb.checked); if (host.remount) host.remount(); }; }
+    l.classList.add("editm"); cb.onchange = () => editMode(cb.checked); }
   if (!host.embed) { const l = DI.p.createEl("label", { cls: "pmaps drow" }), cb = l.createEl("input", { type: "checkbox" }); cb.checked = HOLOPAUSE; l.createEl("i", { cls: "sw" }); l.createSpan({ text: "Pause the map behind the Holodeck" });
     cb.onchange = () => { holoPause(cb.checked); }; }
   { const g = DI.p;
@@ -8809,55 +8826,9 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
   { const reHR = () => win.setTimeout(() => { if (dead) return; recSync(); if (HUDTAB && !HUDTAB.hidden) { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); HUDTAB.setCssProps({ "--hr": Math.max(0, Math.round(mr.right - c.right + (view === "cockpit" ? 0 : sideW()))) + "px" }); } draw(); }, 0);
     for (const id of ["#effpanel", "#scorepanel", "#callpanel"]) { const p_ = $(id); if (p_) new MutationObserver(reHR).observe(p_, { attributes: true, attributeFilter: ["hidden"] }); } }
   const thSec = DI.p.createDiv({ cls: "fsec thsec" }); thSec.createDiv({ cls: "pt", text: "Theme" });
-  // Assign emojis: a folder tree like Filter → Folders; pick an emoji for a folder and every note in it gets it (the deepest folder wins)
-  { const EG = ["📅","🗓️","🗺️","🧭","💡","✨","🧠","🌱","🌳","🔥","⭐","🌍","📚","📖","✍️","📝","🎬","🍿","🎵","🎙️","🎨","📷","🎮","🏛️","👤","👥","💼","💰","🎯","🚀","🛠️","⚙️","🧪","🔭","🎓","📦","🗂️","🏠","❤️","🏃","🧘","🍎","☕","🌊","⛰️","🌙","☀️","🌀"];
-    const link = DI.p.createEl("button", { cls: "drow dlink emolink", text: "Assign emojis ›", attr: { type: "button" } });
-    const pg = DI.p.createDiv({ cls: "emopage" }), hd = pg.createDiv({ cls: "emohd" });
-    const back = hd.createEl("button", { cls: "emoback", attr: { type: "button", "aria-description": "Back to Display" } }); setIcon(back, "chevron-left"); hd.createSpan({ cls: "pt", text: "Assign emojis" });
-    pg.createDiv({ cls: "emohelp", text: "Pick an emoji for a folder and every note in it gets one. A subfolder's emoji wins over its folder's." });
-    const list = pg.createDiv({ cls: "emolist" }), ft = pg.createDiv({ cls: "emoft" });
-    const imp = ft.createEl("button", { cls: "pchip emoimp", text: "Copy emojis from a base column", attr: { type: "button" } }), st = ft.createDiv({ cls: "pn emost" });
-    ft.createDiv({ cls: "emowhere", text: "Turn on Show emojis in a map's gear to see them there (most maps with dots have it)." });
-    const open = new Set(); let pick = null;   // folders showing their subfolders; the folder whose picker is open
-    const first = v => { const g = [...new Intl.Segmenter().segment(v.trim())]; return g.length ? g[0].segment : ""; };
-    const setEmo = (f, e_) => { const o = emos(EMOF); if (e_) o[f] = e_; else delete o[f]; saveEmo(o); };
-    const render = () => { list.empty();
-      const row = (f, depth) => { const t = FT.get(f); if (!t) return; const own = EMOF[f], kids = t.kids.length > 0;
-        const r = list.createDiv({ cls: "frow emorow" + (pick === f ? " picking" : "") }); r.setCssProps({ "--d": String(depth) });
-        const b = r.createEl("button", { cls: "emob" + (own ? " on" : ""), attr: { type: "button", "aria-description": own ? `Change the emoji for ${t.name}` : `Pick an emoji for ${t.name}` } });
-        if (own) b.setText(own); else setIcon(b, "smile-plus");
-        b.onclick = e => { e.stopPropagation(); pick = pick === f ? null : f; render(); };
-        r.createSpan({ cls: "t", text: depth ? t.name : foldName(f) }); r.createSpan({ cls: "m", text: t.total.toLocaleString() });
-        if (kids) { const x = r.createEl("button", { cls: "fsub" + (open.has(f) ? " on" : ""), text: "›", attr: { type: "button", "aria-expanded": String(open.has(f)), "aria-description": "Subfolders" } });
-          x.onclick = e => { e.stopPropagation(); if (open.has(f)) { for (const o of [...open]) if (o === f || (o.startsWith(f + "/") && grp(o) === grp(f))) open.delete(o); } else open.add(f); render(); }; }
-        else r.createSpan({ cls: "fsubsp" });
-        if (pick === f) { const pk = list.createDiv({ cls: "emopick" }); pk.setCssProps({ "--d": String(depth) }); const gr = pk.createDiv({ cls: "emogrid" });
-          for (const e_ of EG) { const g = gr.createEl("button", { cls: "emog" + (own === e_ ? " on" : ""), text: e_, attr: { type: "button" } }); g.onclick = ev => { ev.stopPropagation(); setEmo(f, e_); pick = null; render(); }; }
-          const ln = pk.createDiv({ cls: "emoln" }), inp = ln.createEl("input", { type: "text", attr: { placeholder: "Or paste any emoji", "aria-label": "Paste any emoji" } });
-          inp.oninput = () => { const e_ = first(inp.value); if (e_ && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e_)) { setEmo(f, e_); pick = null; render(); } };
-          inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Escape") { pick = null; render(); } };
-          if (own) { const rm = ln.createEl("button", { cls: "pchip", text: "Remove", attr: { type: "button" } }); rm.onclick = ev => { ev.stopPropagation(); setEmo(f, null); pick = null; render(); }; }
-          win.setTimeout(() => { if (!Platform.isMobile) inp.focus(); }, 0); }
-        if (kids && open.has(f)) for (const k_ of t.kids) row(k_, depth + 1); };
-      for (const f of FOLD) row(f, 0);
-      const nA = Object.keys(EMOF).length; link.setText(nA ? `Assign emojis (${nA}) ›` : "Assign emojis ›"); };
-    FUI.emo = render;
-    link.onclick = e => { e.stopPropagation(); pick = null; st.setText(""); render(); DI.p.classList.add("emomode"); DI.p.scrollTop = 0; };
-    back.onclick = e => { e.stopPropagation(); DI.p.classList.remove("emomode"); link.scrollIntoView({ block: "nearest" }); };   /* back where you left the list (0.8.321) */
-    // Copy from a base column: each folder takes the emoji most of its notes have there (half or more), unless it's the same as its folder's above
-    imp.onclick = async e => { e.stopPropagation(); st.setText("Reading the base…"); const r = host.emojis ? await host.emojis() : { err: "this needs a newer Obsidian" }; if (dead) return;
-      if (r.err) { st.setText(`Couldn't read emojis: ${r.err}`); return; }
-      const cnt = new Map(); for (const [p_, e_] of Object.entries(r.map)) { if (!e_) continue; let q = p_; while (q.includes("/")) { q = q.slice(0, q.lastIndexOf("/")); const m = cnt.get(q) || new Map(); m.set(e_, (m.get(e_) || 0) + 1); cnt.set(q, m); } }
-      const most = m => { let b_ = null, bn = 0, t = 0; for (const [k_, v] of m) { t += v; if (v > bn) { b_ = k_; bn = v; } } return bn * 2 >= t ? b_ : null; };
-      let added = 0; const o = emos(EMOF), walk = (f, inh) => { const m = cnt.get(f), mine = m ? most(m) : null; if (mine && mine !== inh && !o[f]) { o[f] = mine; added++; } const t = FT.get(f); for (const k_ of (t ? t.kids : [])) walk(k_, o[f] || inh); };
-      for (const f of FOLD) walk(f, null);
-      if (added) saveEmo(o);
-      const bn = String(r.path || "").split("/").pop().replace(/\.base$/, "");
-      st.setText(added ? `Copied ${added} folder emoji${added === 1 ? "" : "s"} from ${bn}${r.col ? ` (${r.col})` : ""}` : `Nothing new to copy from ${bn}`); render(); };
-    render(); }
   DI.p.appendChild($("#scorebtn")); $("#scorebtn").className = "drow dlink"; $("#scorebtn").setText("How notes are scored ›");
   $("#scorebtn").addEventListener("click", () => closePops());
-  opener(DI, () => { alCb.checked = showAll; syncBac(); DI.p.classList.remove("emomode"); for (const c of DI.p.children) c.classList.toggle("dslrow", !c.classList.contains("thsec") && !!c.querySelector("input[type=range]") && !c.querySelector(".seg")); }); syncBac();   /* rows with a slider get their spacing from a class, not :has (0.9.154) */
+  opener(DI, () => { alCb.checked = showAll; syncBac(); for (const c of DI.p.children) c.classList.toggle("dslrow", !c.classList.contains("thsec") && !!c.querySelector("input[type=range]") && !c.querySelector(".seg")); }); syncBac();   /* rows with a slider get their spacing from a class, not :has (0.9.154) */
   // Find, Follow note (an icon), Saved, and the ︿ that tucks the bar away
   right.appendChild(root.querySelector("header .search"));
   // on a narrow pane Find is a magnifying glass that opens the search box
@@ -8892,13 +8863,13 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
         "Color all links by Idea Emergence": "The links inside your notes, in any Obsidian tab and in the map's editors, colored by how the note they lead to relates: up gold, related purple, above blue, below green (red with Starfield link colors), other properties coral. The map's own lines don't change.\n\nIt needs a map open in a tab. After a restart, click the map's tab once.",
         "Links HUD": "The picked note's links in a panel on the right.", "Colored names": "Each link's name in its line's color. Off: the arrow takes the color instead.", "Group property links": "Links that come only from properties go under a header per property.",
         "Show mini-preview on hover": "Hovering a row shows its note's preview without holding ⌘.", "Order": ["Relative: " + LINKHELP.remg.join(" "), "Emergence: " + LINKHELP.lvl.join(" "), "Relevance: " + LINKHELP.rel.join(" ")].join("\n\n"), "Show inlink/outlink arrows": "← links in, → links out, ↔ both, before each name.", "Icons": ["What comes before each name.", "Dots: the note's color, from Settings → Colors and labels → Color notes by.", "Orbs: its Idea Emergence level: 5 a rounded square, 4 a diamond, 3 to 1 a circle.", "Emojis: the note's emoji. One from the file name carries a small dot, and a note without one keeps its color dot. This is separate from Show emojis in a map's gear."].join("\n\n"), "Scores": ["The number at the end of each row.", "Relevance: " + (RELHELP || "how close each linked note is, 100 for the closest."), "Link score: the score that sets each note's level."].join("\n\n"), "Highlight unrequited links": "Notes that link to the picked note when it doesn't link back stay bright; the rest dim. Drag one onto the primary note to link it.", "Recents HUD": "The notes you changed most lately, in a panel on the right.", "Show time since modified": "How long ago each note changed.",
-        "HUD shape": "Straight: upright cards, like the other popups.\n\nCurved: Recents and Links follow one arc down the right edge, their rows fanning with it.", "See-through tabs": "The tucked Recents and Links tabs follow the HUD's opacity, down to just an outline.", "Show orb tab names": "Each orb tab's note name under it.", "Contrails": "Your jumps from note to note, as fading vapor trails.",
+        "HUD shape": "Straight: upright cards, like the other popups.\n\nCurved: Recents and Links follow one arc down the right edge, their rows fanning with it.", "See-through tabs": "The tucked tabs follow the HUD's opacity, down to just an outline.", "Show orb tab names": "Each orb tab's note name under it.", "Contrails": "Your jumps from note to note, as fading vapor trails.",
         "Pause the map behind the Holodeck": "On: in the Holodeck the map behind your notes holds still. It stops redrawing and stops following the note you're in, and the veil loses its blur, so switching notes costs about what it does in plain Obsidian. The Links HUD still follows your notes. Off (or leaving the Holodeck), the map catches up at once.",
         "Edit mode": "On: a note you pick opens in the map's own editors (the primary note on the left, the support note on the right, orb tabs on top). Off: the map is just the map; a picked note opens in an Obsidian tab beside it.", "Show the way home": "From the note you're on, the fewest links back to Home (or a note you choose).", "Show area and projects selector": "A panel to pick areas and projects; each one picked lights up its notes." };
       const order = [find("Show all links"), find("Book cover shapes"), H("Link colors"), find("Starfield link colors"), find("Collection links in coral"), find("Color all links by Idea Emergence"),
         H("Heads Up Display"), find("Recents HUD"), find("Show30") || kids.find(c => c.querySelector && c.querySelector('input[type="range"][min="5"]')), HROWS.recIcons, find("Show time since modified"), HROWS.recPv, find("Links HUD"), HROWS.lkOrder, HROWS.lkIcons, find("Show inlink/outlink arrows"), find("Colored names"), HROWS.lkScores, find("Highlight unrequited links"), find("Group property links"), HROWS.lkPv, HROWS.shape, op, tcl,
         H("Editors"), find("Edit mode"), find("Pause the map behind the Holodeck"), find("Editor theme"), find("Editor mode"), find("Editor see-through"), find("Editor text size"), H("Interface"), find("Note mini-previews"), find("Show orb tab names"),
-        H("Wayfinding"), find("Contrails"), kids.find(c => c.querySelector && c.querySelector(".seg") && /Ship/.test(c.innerText || "")), find("Show the way home"), kids.find(c => c.classList.contains("bacto")), kids.find(c => c.classList.contains("bcfind")), H("Sidebar Selection and Customization"), find("Show area and projects selector"), kids.find(c => c.classList.contains("emolink")), kids.find(c => c.classList.contains("emopage")), kids.find(c => c.classList.contains("dlink") && /How notes are scored/.test(c.textContent || ""))].filter(Boolean);   /* its own mini header (0.8.317) */
+        H("Wayfinding"), find("Contrails"), kids.find(c => c.querySelector && c.querySelector(".seg") && /Ship/.test(c.innerText || "")), find("Show the way home"), kids.find(c => c.classList.contains("bacto")), kids.find(c => c.classList.contains("bcfind")), H("Sidebar Selection and Customization"), find("Show area and projects selector"), kids.find(c => c.classList.contains("dlink") && /How notes are scored/.test(c.textContent || ""))].filter(Boolean);   /* its own mini header (0.8.317) */
       const anchor = kids.find(c => c.classList.contains("thsec")) || null; for (const el of order) P.insertBefore(el, anchor);
       for (const el of order) { if ((el.tagName !== "LABEL" && !el.classList.contains("hudsortrow")) || el.querySelector(".qh")) continue; const t = (el.innerText || el.textContent || "").trim(), k_ = Object.keys(help).find(h => t.startsWith(h)); if (k_) qHelp(el, help[k_]); }
       const here = (el, ok) => { if (el) DROWS.push([el, ok]); }, hud = () => RECON || HUDL;
