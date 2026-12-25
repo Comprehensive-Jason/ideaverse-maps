@@ -44,7 +44,7 @@ const kindAt = on => { const i = on.includes("/") ? -1 : KINDS.findIndex(([words
     A kind takes its tags, or its folders if no tag names it; folders go last, since a folder holds many kinds of notes and a note's own tag says more. */
 export function suggestLean(have, tags, folders) {
   const list = [...have], last = [], had = new Set(have.map(r => kindAt(r.on)));
-  KINDS.forEach(([, x, y], i) => { if (had.has(i)) return; const rows = l => l.filter(v => kindAt(v) === i).map(on => ({ on, x, y })), t = rows(tags); if (!t.length) { last.push(...rows(folders)); return; }
+  KINDS.forEach(([, x, y], i) => { if (had.has(i)) return; const rows = l => l.filter((v, j) => kindAt(v) === i && l.findIndex(o => o.toLowerCase() === v.toLowerCase()) === j).map(on => ({ on, x, y })), t = rows(tags); if (!t.length) { last.push(...rows(folders)); return; }
     const later = list.findIndex(r => { const k = kindAt(r.on); return k > i && k < KINDS.length; });
     list.splice(later < 0 ? list.length : later, 0, ...t); });
   return [...list, ...last]; }
@@ -52,8 +52,9 @@ export function suggestLean(have, tags, folders) {
 const covers = (on, d) => isTag(on) ? hasTag(d.tags, on) : !!on && (d.path === on || d.path.startsWith(on + "/"));
 /** The leaning a note takes: the first in the list that covers it, except that a nested tag or folder beats the one above it. null: none does. */
 export function leanOf(d, lean) {
-  const hit = lean.filter(r => covers(r.on, d)), low = r => r.on.toLowerCase();
-  return hit.find(r => !hit.some(o => low(o).startsWith(low(r) + "/"))) || null;
+  const hit = lean.filter(r => covers(r.on, d)), low = r => r.on.toLowerCase(); let r = hit[0];
+  for (let o = r; o; ) { r = o; o = hit.find(x => low(x).startsWith(low(r) + "/")); }
+  return r || null;
 }
 
 const EXPR_COLL = new Set(["works","drafts","newsletters","scripts","posts","videos","projects","courses","products","talks","essays","articles"]);

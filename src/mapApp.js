@@ -639,9 +639,9 @@ function layoutStars(){
   for (let i=0;i<n;i++) if (own[i] >= 0) byCore.get(own[i]).members.push(i);
   // linked notes no core reached: small clusters, or (linked only to a home note) Home's orbit
   const seen = new Uint8Array(n), field = [];
-  for (let i=0;i<n;i++) { if (seen[i] || own[i] >= 0 || isHome[i] || ARCH[i] || N[i].level < 2) continue;
+  for (const pk of PACKS0 ? [0, 1] : [0]) for (let i=0;i<n;i++) { if (SPACK[i] !== pk || seen[i] || own[i] >= 0 || isHome[i] || ARCH[i] || N[i].level < 2) continue;
     const comp = [i]; seen[i] = 1;
-    for (let h=0; h<comp.length; h++) if (!h || !SPACK[comp[h]]) for (const v of SADJ[comp[h]]) if (!seen[v] && !isHome[v] && own[v] < 0 && !ARCH[v]) { seen[v] = 1; comp.push(v); }
+    for (let h=0; h<comp.length; h++) if (!SPACK[comp[h]]) for (const v of SADJ[comp[h]]) if (!seen[v] && !isHome[v] && own[v] < 0 && !ARCH[v]) { seen[v] = 1; comp.push(v); }
     if (comp.length >= 2) { comp.sort((a,b) => N[b].score - N[a].score); add({kind:"dwarf", core:comp[0], name:N[comp[0]].title, members:comp}); }
     else if (out[i].some(j => isHome[j]) || inn[i].some(j => isHome[j])) home.members.push(i);
     else field.push(i); }
@@ -1433,10 +1433,10 @@ const hexHsl = (hex, dl, ds) => { const m = /^#?(..)(..)(..)$/.exec(hex || "#888
   return `hsl(${Math.round(h)},${Math.round(Math.max(0, Math.min(1, s + (ds || 0)))*100)}%,${Math.round(Math.max(.08, Math.min(.92, l + (dl || 0)))*100)}%)`; };
 // Color notes by → Graph view groups: a note takes the first graph view color group it matches (archived notes stay gray), else its folder's color. Chord's arcs stay by folder
 let GG = null; const GGI = new Map();   // note → its group's index
-const groupOf = d => { const g = GG ? GG.match(d.path, d.tags) : -1; if (g >= 0) GGI.set(d, g); else GGI.delete(d); };
+const groupOf = d => { const g = GG && !d.archive ? GG.match(d.path, d.tags) : -1; if (g >= 0) GGI.set(d, g); else GGI.delete(d); };
 const readGroups = () => { GG = host.graphGroups ? host.graphGroups() : null; N.forEach(groupOf); }; readGroups();
 if (host.onRecolor) host.onRecolor(() => { if (dead) return; readGroups(); legend(); RECKEY = ""; draw(); recSync(); });
-const aceHue = d => { const g = d.archive ? undefined : GGI.get(d); return g !== undefined ? GG.groups[g].hex : CH_HUE[d.archive ? "x" : d.ace] || "#545f68"; };
+const aceHue = d => { const g = d.archive ? undefined : GGI.get(d); return g !== undefined ? GG.groups[g].hex : (d.archive ? "#8b8b95" : CH_HUE[d.ace]) || "#545f68"; };   // archived notes stay gray, whatever color x has
 function lvFill(i, x, y, r){ const lv = N[i].level; if (lv < 3) return lv === 2 ? css.l2 : css.l1; const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, GRAD[lv][0]); g.addColorStop(1, GRAD[lv][1]); return g; }
 function rectPick(x, y){ let best = -1, ba = Infinity;   // the smallest rectangle under the point
   for (let i=0;i<n;i++) { if (!RW[i] || !VV(i)) continue; const h = Math.abs(RH[i]);
@@ -1626,7 +1626,7 @@ function layoutShelf(){
     const subOf = i => { const sb = N[i].sub || "", a = N[i].ace; return sb.startsWith(a + "/") ? sb.slice(a.length + 1) : ""; };
     const sorted = ids => { const tk = i => shelfSort === "az" ? N[i].title.toLowerCase() : shelfSort === "modified" ? (N[i].mt || 0) : shelfSort === "folder" ? subOf(i).toLowerCase() + "\u0000" + String(isNaN(TV[i]) ? 0 : TV[i]).padStart(16, "0") : shelfSort === "tag" ? (TAGNEST ? tagOf(i).toLowerCase() : "") + "\u0000" + String(isNaN(TV[i]) ? 0 : TV[i]).padStart(16, "0") : (isNaN(TV[i]) ? -Infinity : TV[i]);
       const mk = i => shelfSort === "folder" ? (subOf(i) || "(top)") : shelfSort === "tag" ? (tagOf(i).includes("/") ? tagOf(i) : "#" + tagTop(i)) : shelfSort === "az" ? (N[i].title[0] || "?").toUpperCase() : shelfSort === "modified" ? (N[i].mt ? String(new Date(N[i].mt).getUTCFullYear()) : "?") : (isNaN(TV[i]) ? "?" : String(new Date(TV[i]).getUTCFullYear()));
-      ids.sort((a, b) => { const p = tk(a), q = tk(b); return p < q ? -1 : p > q ? 1 : 0; }); leanLast(ids, mk); let last = null, tp = null;
+      ids.sort((a, b) => { const p = tk(a), q = tk(b); return p < q ? -1 : p > q ? 1 : 0; }); leanLast(ids, shelfSort === "tag" ? i => TAGNEST ? tagOf(i).toLowerCase() : "" : mk); let last = null, tp = null;
       for (const i of ids) { const m = mk(i);
         if (shelfSort === "folder" || (shelfSort === "tag" && TAGNEST)) { if (m !== last) { last = m; x += 14; tp = {label: m, ids: [], segs: []}; tapes.push(tp); } put(i, N[i].level === 1); tp.ids.push(i); continue; }   // Subfolder: label tape under each group instead of a marker
         if (m !== last) { last = m; x += 6; put(i, N[i].level === 1); calls.push({x: RX[i], y: RY[i] + Math.abs(RH[i]), t: m, i}); continue; } put(i, N[i].level === 1); } };
@@ -3003,7 +3003,7 @@ function ckEl(){ if (CK.el) return; const m = cv.parentElement; const el = doc.c
   c_.addEventListener("dblclick", e => { const h_ = ckHit(e.offsetX, e.offsetY); if (h_ >= 0) { CK.lock = h_; CK.auto = true; } });
   /* scrolling up and down zooms on the note you're at, sideways turns you, a pinch or ctrl + wheel flies straight ahead. It used to guess mouse or trackpad from the size of each step,
      and Obsidian's own zoom (Ctrl +) changes that size, so a mouse wheel tilted the view instead */
-  c_.addEventListener("wheel", e => { e.preventDefault(); { const sc = (CK.sideCol || []).findIndex(b => b && e.offsetX >= b[0] && e.offsetX <= b[0] + b[2] && e.offsetY >= b[1] && e.offsetY <= b[1] + b[3]); if (sc >= 0) { CK.sOff[sc] = (CK.sOff[sc] || 0) + e.deltaY / 18; return; } } const mu = e.deltaMode === 1 ? 33 : 1, dx = e.deltaX * mu, dy = e.deltaY * mu;
+  c_.addEventListener("wheel", e => { e.preventDefault(); { const sc = (CK.sideCol || []).findIndex(b => b && e.offsetX >= b[0] && e.offsetX <= b[0] + b[2] && e.offsetY >= b[1] && e.offsetY <= b[1] + b[3]); if (sc >= 0) { CK.sOff[sc] = (CK.sOff[sc] || 0) + e.deltaY / 18; return; } } const mu = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1, dx = e.deltaX * mu, dy = e.deltaY * mu;
     if (!e.ctrlKey && Math.abs(dy) >= Math.abs(dx) && ckNote()) { ckGrab(); CK.zl = (CK.zl || 0) + Math.max(-.3, Math.min(.3, dy * .0018)); return; }   /* the zoom the other maps have */
     CK.auto = false; CK.zl = 0; if (CK.wd) ckWanderStop();
     if (e.ctrlKey) CK.v = Math.max(-500, Math.min(1500, CK.v - dy * 9));
@@ -4805,7 +4805,7 @@ function flyTo(i, noOut){   // noOut: from a click on the map, which never zooms
       const R = b.r*(S3D && B3[b.id] ? B3[b.id].s : 1), kk = Math.min(6, Math.max(.3, Math.min(vw, vh)*.42/Math.max(R, 20)));
       animateTo({k: kk, tx: lc + vw/2 - bx_*kk, ty: vh/2 - by_*kk}); return; } }
   if (domeOn()) { domeYaw = DTH[i]; domePitch = Math.max(domeSphere() ? -1.45 : -.2, Math.min(1.45, DPH[i] - .08)); domeKeep(); const kk = k; morph(true, () => ({k: kk, tx: hudMid((W - (isPhone() ? 0 : sideW()))/2), ty: H/2})); return; }   // in a dome: turn to face it
-  const phone = isPhone(), [fl, fr] = freeLR(), [pn, fr0] = freeLR(true), lc = Math.max(fl, !phone && (view === "sense" || view === "stars") ? 400 : 0), vw = fr - lc, zw = Math.max(vw, Math.min(HUDMIN, fr0 - lc)), vh = phone ? H*.48 : H, pad = phone ? 36 : 70;   /* zw: the width its links are zoomed to fit; in a narrow gap beside the HUDs they may run under them, rather than shrink to nothing. pn: past 0 when the primary note is open */
+  const phone = isPhone(), [fl, fr] = freeLR(), [pn, fr0] = freeLR(true), lc0 = Math.max(fl, !phone && (view === "sense" || view === "stars") ? 400 : 0), lc = hudGap() && fr - lc0 < 160 ? fl : lc0, vw = fr - lc, zw = Math.max(vw, Math.min(HUDMIN, fr0 - lc)), vh = phone ? H*.48 : H, pad = phone ? 36 : 70;   /* zw: the width its links are zoomed to fit; in a narrow gap beside the HUDs they may run under them, rather than shrink to nothing. pn: past 0 when the primary note is open */
   FLYT = pn > 0 ? performance.now() : 0;   // Sensemaking keeps its bars in a left column
   let x0 = X[i], x1 = X[i], y0 = Y[i], y1 = Y[i];
   for (const j of [...out[i], ...inn[i]]) { x0 = Math.min(x0, X[j]); x1 = Math.max(x1, X[j]); y0 = Math.min(y0, Y[j]); y1 = Math.max(y1, Y[j]); }
@@ -4947,7 +4947,7 @@ function render(){
       for (const L of LEVELS) { const b = bandY[L.lv], y0 = sy(b.y0), y1 = sy(b.y1); if (y1 < 0 || y0 > H) continue;
         c.bands[L.lv].forEach((s, j) => { const a = sx(s.x0), e = sx(s.x1); if (e < 0 || a > W) return;
           if (j) { ctx.strokeStyle = css.line; ctx.globalAlpha = .6; ctx.beginPath(); ctx.moveTo(Math.round(a)+.5, y0); ctx.lineTo(Math.round(a)+.5, y1); ctx.stroke(); ctx.globalAlpha = 1; }
-          if (e - a > 56) { ctx.font = `500 10px ${css.mono}`; ctx.fillStyle = css.muted; ctx.textBaseline = "top";
+          if (e - a > 56 && s.name !== "(root)") { ctx.font = `500 10px ${css.mono}`; ctx.fillStyle = css.muted; ctx.textBaseline = "top";
             const nm = s.name.split("/").pop(), lbl = ctx.measureText(nm).width > e-a-8 ? nm.slice(0, Math.max(3, Math.floor((e-a-8)/6.5)))+"…" : nm;
             ctx.fillText(lbl, a+4, Math.max(y0+3, 4)); ctx.textBaseline = "alphabetic"; }
         });
@@ -5765,6 +5765,7 @@ const deskNarrow = () => isPhone() && !doc.body.classList.contains("is-mobile"),
 function narrowSync(){ const nw = deskNarrow(); if (nw === !!NARW) return false;
   if (nw) { NARW = { ro: RECOPEN, rc: RECCK, hc: HUDCOL }; RECOPEN = false; RECCK = false; HUDCOL = true; } else { RECOPEN = NARW.ro; RECCK = NARW.rc; HUDCOL = NARW.hc; NARW = null; }
   RECKEY = ""; return true; }
+let LEDGER = 0;
 function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.classList && ae_.classList.contains("lkq")); } recBuild(); narrowSync(); const on = RECON && !hudPhone() && (view === "cockpit" || !host.embed);   /* on every map, Edit mode on or off, as Links is; a map inside a note stays without it (fork) */ let R_ = 0; try { const c = cv.getBoundingClientRect(), mr = $("#main").getBoundingClientRect(); R_ = Math.max(0, Math.round(mr.right - c.right + sideW())); } catch (_) { /* not laid out yet */ }
   /* two panels on one arc (0.8.287): Recents, and Links below it in its own slot; either tucks to its own tab and the other stays where it is */
   const recShow = on && recIsOpen(), lkShow = lkOn() && !HUDCOL, both = recShow && lkShow;
@@ -5772,12 +5773,12 @@ function recSync(){ { const ae_ = doc.activeElement; RECLKQF = !!(ae_ && ae_.cla
   for (const P of [RECTAB, RECEL, LKEL]) P.setCssProps({ "--hr": R_ + "px" }); root.setCssProps({ "--rcop": RECOP + "%" }); root.classList.toggle("tabclr", TABCLR);   /* the HUD tabs share the panels' opacity (0.8.304), when See-through tabs is on */
   /* where they sit: Recents a little below the top, in the same place and at the same width with Links or without it, so opening or tucking Links never moves it (fork). Links always in the same slot, just under where Recents
      ends when it's showing 7 notes, so it never moves when Recents tucks away (0.8.286/0.8.287) */
-  const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = Math.max(44, Math.round(Hm * .075)), lTop = rTop + (RECPH || 190) + 4;
+  const Hm = ($("#main").clientHeight || 800) + $("#trail").offsetHeight,   /* with the trail, so they stay put as it shows or tucks */ rTop = Math.max(44, Math.round(Hm * .075), view === "cockpit" && OVT.ckt >= 0 ? Math.round(cv.getBoundingClientRect().top - $("#main").getBoundingClientRect().top + OVT.ckt) + 8 : 0),   /* under the Ship's overview map when that's up there too */ lTop = rTop + (RECPH || 190) + 4;
   RECEL.classList.toggle("paired", both); RECEL.setCssProps({ "--rct": rTop + "px" }); LKEL.setCssProps({ "--lkt": lTop + "px" }); LKTOP = lTop;
   { const ov = view === "stars" ? OVT.sf : view === "cockpit" ? OVT.ck : -1; let ft = 0; if (ov >= 0) try { ft = Math.max(0, Math.round($("#main").getBoundingClientRect().bottom - cv.getBoundingClientRect().top - ov + 10)); } catch { ft = 0; }
     for (const P of [RECEL, LKEL]) P.setCssProps({ "--rcfoot": ft + "px" }); RECFOOT = ft; }   /* clear of the overview map, with 10px to spare (fork) */
   if (on && !recIsOpen()) { const t_ = "Recents"; if (RECTAB.textContent !== t_) RECTAB.setText(t_); }
-  stackTabs();
+  stackTabs(); if (!LEDGER) LEDGER = win.requestAnimationFrame(() => { LEDGER = 0; if (!dead) leftEdge(); });   /* the Legend and Animations beside the primary note make room right away */
   if (!(recShow || lkShow)) { if (RECHV >= 0 && RECHVEL && !RECHVEL.isConnected) { RECHV = -1; RECHVEL = null; } return; }
   const L = recShow ? recList() : [], D_ = lkShow ? lkData() : null; LKEL.classList.toggle("ck", view === "cockpit");
   for (const P of [RECEL, LKEL]) { P.setCssProps({ "--rcop": RECOP + "%", "--rcw": (RECW || 300) + "px" }); P.classList.toggle("narrow", RECW > 0 && RECW < 250); }
@@ -7538,7 +7539,7 @@ let ckwmSync = () => {};
   const hush = el => { if (el.hasAttribute("title")) { if (!el.getAttribute("aria-description")) el.setAttribute("aria-description", el.getAttribute("title")); el.removeAttribute("title"); }
     if (el.hasAttribute("aria-label")) { el.setAttribute("aria-description", el.getAttribute("aria-label")); el.removeAttribute("aria-label"); } };
   root.querySelectorAll(QUIET).forEach(hush);
-  on(root, "pointerover", e => { for (let x = e.target instanceof Element ? e.target : null; x && x !== root; x = x.parentElement) if (x.matches(QUIET)) hush(x); }, true); }
+  on(root, "pointerover", e => { for (let x = e.target; x && x !== root; x = x.parentElement) if (x.matches(QUIET)) hush(x); }, true); }
 
 // ---------- header, legend, theme ----------
 const cnt = {};
@@ -7610,7 +7611,7 @@ function legend(){
     const keys = [...(byG ? GG.groups.map((_, j) => gk(j)) : []), ...FOLD, "(root)", "\u0000arch"].filter(a => cnt.get(a));
     if (keys.length) { const box = $("#legend").createDiv({ cls: "lghi" }); box.createDiv({ text: view === "chord" ? "Colors: each arc's main folder" : (byG ? "Colors: graph view's color groups, then each other note's main folder" : "Colors: each note's main folder") + (view === "skyline" ? " (one count per building; roofs of maps and hubs keep their level colors)" : view !== "shelf" && FCOL() ? "" : " (maps and hubs keep their level colors)"), attr: { style: "color:var(--ink);white-space:normal" } });
       for (const a of keys) { const G = a[0] === "\u0001" ? GG.groups[+a.slice(1)] : null, row = box.createDiv();
-        row.createEl("i", { attr: { style: `background:${G ? G.hex : a === "(root)" ? "#545f68" : CH_HUE[a === "\u0000arch" ? "x" : a]}` } }); row.appendText(`${G ? G.label : a === "\u0000arch" ? "Archive" : a === "(root)" ? "Vault root" : a} · ${cnt.get(a).toLocaleString()}`); } } }
+        row.createEl("i", { attr: { style: `background:${G ? G.hex : a === "(root)" ? "#545f68" : a === "\u0000arch" ? "#8b8b95" : CH_HUE[a]}` } }); row.appendText(`${G ? G.label : a === "\u0000arch" ? "Archive" : a === "(root)" ? "Vault root" : a} · ${cnt.get(a).toLocaleString()}`); } } }
   if (expOn() && EXP[view].about) { const det = $("#legend").createEl("details", { cls: "lgabout" }); det.createEl("summary", { text: "How this map works" });   // the long explanation, folded away
     for (const para of EXP[view].about) det.createEl("p", { text: para }); det.addEventListener("click", e => e.stopPropagation()); }
   if (csphOn()) $("#legend").createDiv({ text: CSPH === "out" ? "Corona: every kind is a wedge of the globe (Level 5 toward the North Pole); the links between kinds arc out over the surface. Drag to turn it, scroll to zoom." : "Tesla: every kind is a wedge of a glass globe (Level 5 toward the North Pole); the links between kinds cross through the inside. Drag to turn it, scroll to zoom.", attr: { style: "margin-top:4px;opacity:.85;max-width:300px;white-space:normal" } });
@@ -8080,9 +8081,10 @@ function startRec(){ if (tourRun) endTour(); pendingTour = null; $("#tsave").hid
 function stopRec(){
   if (!rec) return; const r = rec; rec = null; syncRec();
   if (!r.notes.length) { renderTourList(); return; }
-  pendingTour = r; openTourPop();
-  $("#tsave").hidden = false; $("#tname").value = ""; $("#tname").placeholder = `Tour from ${N[PIDX.get(r.notes[0])].title}`.slice(0, 60); $("#tname").focus();
+  nameTour(r);
 }
+function nameTour(r){ pendingTour = r; openTourPop(); const d = N[PIDX.get(r.notes[0])];
+  $("#tsave").hidden = false; $("#tname").value = ""; $("#tname").placeholder = `Tour from ${d ? d.title : "a map"}`.slice(0, 60); $("#tname").focus(); }
 function saveTour(){
   if (!pendingTour) return; const nm = ($("#tname").value || "").trim() || $("#tname").placeholder;
   const t = {name: nm, notes: pendingTour.notes, start: pendingTour.start, saved: new Date().toISOString().slice(0,10)};
@@ -8545,7 +8547,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
         for (const k_ of keys) { const lab = k_ === "frame" ? "Cockpit frame" : (CKX_LABELS.find(q => q[0] === k_) || [k_, k_])[1], l_ = grid.createEl("label", { cls: "mini lcemo" }), c_ = l_.createEl("input", { type: "checkbox" });
           c_.checked = k_ === "frame" ? CKFRAME : !!CKX[k_]; l_.createEl("i", { cls: "sw" }); l_.createSpan({ text: lab }); qHelp(l_, QH[k_]);
           c_.onchange = () => { if (k_ === "frame") { CKFRAME = c_.checked; save("iv-ckframe", CKFRAME); return; } CKX = { ...CKX, [k_]: c_.checked }; save("iv-ckx", CKX); if (k_ === "turn") CKSF.ver = -1; if (k_ === "emo" && c_.checked) emoNeed();
-            if (k_ === "plinks") { buildSADJ(c_.checked); starsDirty = true; glowKey = ""; s3dVer = -1; CKSF.ver = -1; CK.sfIn = false; relayout(false); } }; } };
+            if (k_ === "plinks") { buildSADJ(c_.checked); starsDirty = true; glowKey = ""; s3dVer = -1; CKSF.ver = -1; CK.sfIn = false; relayout(false); if (CK.on) ckBuild(CK.c); } }; } };
       grp("HUD artifacts", ["rings", "read", "posts", "dial", "mini", "card", "rear", "mirror", "frame"]);   /* Relevance scores follows Display → HUD links now (0.8.309) */
       grp("Cosmotic elements", ["names", "gas", "gasp", "orb", "lines", "twinkle", "turn", "haze", "emo"]);
       grp("Galaxies", ["plinks"]);
@@ -8636,7 +8638,7 @@ function qHelp(el, text){ if (!text) return; const q = el.createSpan({ cls: "qh"
       const byC = (a_, b_) => b_.c - a_.c || a_.full.localeCompare(b_.full); for (const e of all.values()) e.kids.sort(byC);
       TX = { all, top: [...all.values()].filter(e => e.depth === 0).sort(byC) }; };
     const render = () => { index(); tl.empty(); const q_ = normTag(tq.value || "").toLowerCase(); const on_ = new Set(TSEL.map(t => t.toLowerCase()));
-      if (!TX.top.length) { tl.createDiv({ cls: "pn", text: "No tags in these notes." }); return; }
+      if (!TX.top.length) { if (!TSEL.length) tl.createDiv({ cls: "pn", text: "No tags in these notes." }); gone(); return; }
       const box = (host_, e) => { const cb = host_.createEl("input", { type: "checkbox" }); cb.checked = on_.has(e.full.toLowerCase());
         cb.onchange = () => { const lk = e.full.toLowerCase(); TSEL = TSEL.filter(t => t.toLowerCase() !== lk); if (cb.checked) TSEL.push(e.full); save("iv-tags", TSEL); applyTS(); render(); }; };
       const line = (host_, e, name) => { const l = host_.createEl("label", { cls: "bqv" }); box(l, e); l.createSpan({ cls: "t", text: name }); l.createSpan({ cls: "m", text: e.c.toLocaleString() }); };
@@ -9248,6 +9250,9 @@ if (following) win.setTimeout(() => followPath(host.activePath && host.activePat
 return {
   destroy(){ dead = true; if (host.saved) host.saved.close(pullSaved); xCall("destroy"); closeEds(); for (const o of Object.values(EDS)) o.el.remove(); pvLayer.remove(); ro.disconnect(); popObs.disconnect(); popRO.disconnect(); for (const id of frames) win.cancelAnimationFrame(id); frames.clear();
     win.clearTimeout(senseTimer); win.clearTimeout(pTimer); driftStop(); tip.remove(); },
+  /** A tour being recorded, or waiting for its name (null: neither). Given one, this map carries it on: the map it began in was drawn again. */
+  recording(t){ if (!t) return rec || pendingTour ? { rec, pending: pendingTour, name: $("#tname").value } : null;
+    rec = t.rec; syncRec(); if (t.pending) { nameTour(t.pending); $("#tname").value = t.name; } return t; },
   openNote(path){ const i = PIDX.get(path); if (i != null) navTo(i); },
   // a map embedded in a note (0.8.171): show a saved view, by name or as the view itself (from a .moti file)
   async showSaved(spec){ await savedReady; if (dead) return false; const v = spec && typeof spec === "object" ? spec : views.find(x => x.name.toLowerCase() === String(spec || "").trim().toLowerCase());

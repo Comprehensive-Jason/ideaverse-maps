@@ -15,7 +15,7 @@ assert.deepEqual(readSense({ senseLean: [null, { on: " #a ", x: 99, y: "3" }], s
 
 // which leaning a note takes: nested tags count, the first row wins, a deeper tag or folder beats the one above it wherever it's listed, capitals don't matter in tags
 { const L = [{ on: "#input", x: -6, y: 4 }, { on: "Areas", x: 8, y: 2 }, { on: "#input/book", x: -2, y: 0 }, { on: "", x: 5, y: 5 }], is = (d, on) => assert.equal((leanOf(d, L) || {}).on, on);
-  is(note("a.md", { tags: ["input/video/🟥"] }), "#input"); is(note("a.md", { tags: ["Input/Book"] }), "#input/book"); is(note("Areas/a.md", { tags: ["input"] }), "#input"); is(note("Areas/x/a.md"), "Areas");
+  is(note("a.md", { tags: ["input/video/🟥"] }), "#input"); is(note("a.md", { tags: ["Input/Book"] }), "#input/book"); is(note("Areas/a.md", { tags: ["input"] }), "#input"); is(note("Areas/x/a.md"), "Areas"); is(note("Areas/a.md", { tags: ["input/book"] }), "#input/book");
   is(note("Areas2/a.md", { tags: ["inputs"] }), undefined); assert.equal(leanOf(note("a.md"), L), null); }
 
 // a leaning puts a note in its quadrant, and stands in for the folder, collection and map clues
@@ -57,6 +57,6 @@ assert.deepEqual([...place([]).xy], []);
 { const s = suggestLean([], ["#📅Log", "#🗃️Zettel", "#🗃️Zettel/🌱Seed", "#🗺️MOC", "#⚙️SOP", "#🗒️Fleeting", "#roadmap"], ["2 - 📌Areas", "🗒️Fleeting", "3 - 🗃️Zettelkasten", "Areas/Maps"]);
   assert.deepEqual(s.map(r => r.on), ["#🗃️Zettel", "#🗺️MOC", "#⚙️SOP", "#📅Log", "#🗒️Fleeting", "2 - 📌Areas"]); assert.equal(QUADS[quadAt(s[0].x, s[0].y)], "Creative");
   const mine = [{ on: "Odd", x: 1, y: 1 }, { on: "#log", x: 0, y: 0 }], t = suggestLean(mine, ["#area", "#journal", "#inbox"], []);
-  assert.deepEqual(t.map(r => r.on), ["Odd", "#area", "#log", "#inbox"]); assert.equal(t[2], mine[1]); assert.deepEqual(suggestLean(t, ["#area"], []), t); }
+  assert.deepEqual(t.map(r => r.on), ["Odd", "#area", "#log", "#inbox"]); assert.equal(t[2], mine[1]); assert.deepEqual(suggestLean(t, ["#area"], []), t); assert.equal(suggestLean([], ["#project", "#Project"], []).length, 1); }
 
 console.log("sensemakers: ok");

@@ -1898,7 +1898,7 @@ body:not(.is-mobile) .ivm main{--rfb0:42px}
 @container ivm (max-width:760px){.ivm main{--lfb0:68px}   /* narrow panes keep the stack where it sat (68px) */
 .ivm #animdock{bottom:calc(14px + var(--trs));max-height:calc(100% - 28px - var(--trs))}
 .ivm:where(:not([data-view="cockpit"])) main.legend-open #animdock{left:14px;bottom:var(--anb);max-height:calc(100% - var(--anb) - 14px)}   /* above the open Legend here too, not over it */
-.ivm div main.has-drawer .legtab.trtab:not([hidden]){display:block}}
+.ivm div main.has-drawer .legtab.trtab:not([hidden]){display:flex;bottom:14px}}   /* in the corner, over as little of the open note as it can */
 /* Display: mini headers over its groups (0.8.309) */
 .ivm .dlist .dmh{font:var(--lbl-f);letter-spacing:var(--lbl-ls);text-transform:uppercase;color:var(--lbl-c);margin:12px 0 4px;padding-top:8px;border-top:1px solid var(--line, rgba(127,127,127,.25))}
 /* Saved views: group headers in the Filter menu's header style (FOLDERS, COLLECTIONS): small gray mono capitals (0.8.313, Nick) */

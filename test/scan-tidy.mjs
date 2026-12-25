@@ -7,7 +7,7 @@ const notes = {
   "Z/Links.md": "See https://example.com/search?q=a&b=c and http://x.org/?y. Is this a question? And this?",
   "Z/Status.md": "---\nStatus: active\nDUE: 2026-12-01\n---\nbody",
   "Z/Status list.md": "---\nstatus:\n  - waiting\ndeadline:\n---\nbody",
-  "Z/Empty status.md": "---\nstatus:\ndue: null\n---\nbody",
+  "Z/Empty status.md": "---\nstatus:\ndue: null\ndeadline:\ndate created: 2026-01-01\n---\nbody",
 };
 const adapter = { files: Object.keys(notes).map((p, i) => ({ path: p, ctime: 0, mtime: 0, size: i, read: async () => notes[p] })),
   resolve: (t) => Object.keys(notes).find(p => p.endsWith("/" + t + ".md")) || null };

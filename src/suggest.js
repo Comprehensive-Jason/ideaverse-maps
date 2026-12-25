@@ -6,8 +6,11 @@ const low = s => String(s).toLowerCase();
 
 /** Choices offered under a text field as you type. choices() gives them all; pick(value) hears the field's whole new text.
     sep: the field holds a list split by it (/[\n,]/), and only the entry the cursor is in is matched and filled in. */
+const lists = new Set();
+/** Close any open list: the fields are about to be drawn again, and a field taken away doesn't close its own. */
+export const closeLists = () => { for (const l of lists) l.close(); lists.clear(); };
 export class FieldSuggest extends AbstractInputSuggest {
-  constructor(app, inputEl, choices, pick, sep) { super(app, inputEl); this.el = inputEl; this.choices = choices; this.sep = sep; this.seen = inputEl.value;
+  constructor(app, inputEl, choices, pick, sep) { super(app, inputEl); lists.add(this); this.el = inputEl; this.choices = choices; this.sep = sep; this.seen = inputEl.value;
     this.onSelect(x => { const v = this.el.value, { a, b } = this.at && this.at.v === v ? this.at : this.entry(); this.el.value = v.slice(0, a) + x.text + v.slice(b); this.el.setSelectionRange(a + x.text.length, a + x.text.length); this.close(); this.seen = this.el.value; pick(this.el.value); }); }
   /** The entry the cursor is in: its text, and where it starts and ends (the spaces around it left out). */
   entry() { const v = this.el.value; let a = 0, b = v.length;

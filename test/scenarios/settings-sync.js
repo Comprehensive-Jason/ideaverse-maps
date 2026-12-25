@@ -17,6 +17,24 @@ module.exports = async ({ page, sleep }) => {
       // readable again: the next read merges what you typed with what the other device changed
       p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.exclude = ['Theirs']; return d; };
       await p.onExternalSettingsChange(); await wait(2600); const s = (await load.call(p)).settings; ok('readable again: both changes are saved', s.archive === 'typed at 1800' && JSON.stringify(s.exclude) === '["Theirs"]', [s.archive, s.exclude]);
+      // the file reads as nothing, or as something else: not taken for an empty one, and read again before the next save
+      for (const junk of [null, { settings: 'x', state: 'y' }, { junk: true }]) { p.store.set('iv-testkeep', 1); await wait(1000); p.loadData = async () => junk; writes = 0; await p.onExternalSettingsChange(); p.store.set('iv-testkeep', 2); await wait(300);
+        const kept = p.data.state['iv-testkeep'] === 2 && p.settings.archive === 'typed at 1800' && writes === 0; p.loadData = load; await wait(1800); ok(`a file that reads as ${junk ? 'junk' : 'nothing'}: nothing here is lost`, kept && (await load.call(p)).state['iv-testkeep'] === 2, [kept, p.data.state['iv-testkeep'], writes]); }
+      p.store.set('iv-testkeep', undefined); await wait(1000);
+      // after the last failed try, while it's still looking whether the file is there: a change waits too
+      { const ad = app.vault.adapter, ex = ad.exists; let answer; p.loadData = async () => { throw new Error('half-written'); }; ad.exists = function (f, ...a) { return f.endsWith('ideaverse-maps/data.json') ? new Promise((r, no) => { answer = no; }) : ex.call(this, f, ...a); };
+        const c = p.onExternalSettingsChange(); for (let i = 0; i < 40 && !answer; i++) await wait(100); writes = 0; p.settings.archive = 'typed while looking'; await p.saveSettings('archive'); const held = writes === 0; ad.exists = ex; answer(new Error('no answer')); await c; p.loadData = load; await wait(2600);
+        ok('a change made while the failed read is looked into: held, then saved', held && await disk() === 'typed while looking', [held, await disk()]); }
+      // a map drawn again for a change from another device keeps the tour being recorded
+      { await app.commands.executeCommandById('ideaverse-maps:open'); const leaf = () => app.workspace.getLeavesOfType('ideaverse-maps')[0]; for (let i = 0; i < 150 && !(leaf() && leaf().view.map); i++) await wait(100);
+        const was = leaf().view.map; was.recording({ rec: { notes: ['one.md', 'two.md'], start: {} }, pending: null, name: '' }); p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.exclude = ['Theirs again']; return d; };
+        await p.onExternalSettingsChange(); const now = leaf().view.map, k = now && now.recording(); ok('a map drawn again goes on recording its tour', now !== was && !!k && k.rec.notes.slice(0, 2).join() === 'one.md,two.md', k); if (now) now.recording({ rec: null, pending: null, name: '' });
+        // nothing to map with one device's settings: drawn once another change brings notes back
+        const change = async x => { p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.exclude = [x]; return d; }; await p.onExternalSettingsChange(); }, scan = p.getGraph;
+        p.getGraph = async () => ({ nodes: [], links: [] }); await change('All of it'); const none = !leaf().view.map; p.getGraph = scan; await change('Theirs again'); ok('a map with nothing to show is drawn again when there is', none && !!leaf().view.map, [none, !!leaf().view.map]); }
+      // an older read still trying when a newer one is done: it stops, and what's waiting is saved
+      { let tries = 0; p.loadData = async () => { tries++; throw new Error('half-written'); }; const a = p.onExternalSettingsChange(); await wait(100); p.loadData = load; await p.onExternalSettingsChange(); const n = tries; p.loadData = async () => { tries++; return load.call(p); }; writes = 0; p.store.set('iv-testkeep', 3); await a; await wait(2200); p.loadData = load;
+        ok('an older read stops once a newer one is done', tries === n && writes === 1, [n, tries, writes]); p.store.set('iv-testkeep', undefined); await wait(1000); }
     } finally { p.loadData = load; p.saveData = save; }
     return out; });
   // a toggle flipped, or a menu picked, while the file is being read: only that setting is held
@@ -35,6 +53,10 @@ module.exports = async ({ page, sleep }) => {
     const scanned = await page.evaluate(() => !!app.plugins.plugins['ideaverse-maps'].graph), was = await chips();
     await page.evaluate(async () => { const p = app.plugins.plugins['ideaverse-maps'], load = p.loadData; p.loadData = async () => { p.loadData = load; const d = await load.call(p); d.settings.mainFolders = ['Zoo/Deep']; return d; }; await p.onExternalSettingsChange(); }); await sleep(900);
     const now = await chips(), deep = l => l.some(x => /Deep/.test(x)); r.push(['main folders synced: the color preview shows them', scanned && was.length > 0 && !deep(was) && deep(now), [scanned, was, now]]); }
+  // turned off with a change still waiting: it's saved, and a read that ends later saves nothing
+  r.push(...await page.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), id = 'ideaverse-maps', p = app.plugins.plugins[id], load = p.loadData, save = p.saveData; let writes = 0, reads = 0; p.saveData = function (d) { writes++; return save.call(this, d); };
+    p.loadData = async () => { throw new Error('half-written'); }; const older = p.onExternalSettingsChange(); await wait(100); p.loadData = load; await p.onExternalSettingsChange(); p.store.set('iv-testlast', 7); await app.plugins.disablePlugin(id); await older; await wait(1200); const last = (await load.call(p)).state['iv-testlast'], w = writes; p.loadData = async () => { reads++; return load.call(p); }; p.store.set('iv-testlast', 8); await p.saveSettings(); await p.onExternalSettingsChange(); await wait(1200);
+    const out = [['turned off with a change waiting, and an older read still trying: saved once, and nothing after', last === 7 && w === 1 && writes === 1 && reads === 0, [last, w, writes, reads]]]; await app.plugins.enablePlugin(id); await wait(500); app.plugins.plugins[id].store.set('iv-testlast', undefined); await wait(1000); return out; }));
   let bad = 0; for (const [what, pass, got] of r) { if (!pass) bad++; console.log(pass ? 'ok  ' : 'FAIL', what, pass ? '' : JSON.stringify(got)); }
   console.log(bad ? bad + ' FAILED' : 'all ok');
 };

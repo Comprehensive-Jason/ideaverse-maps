@@ -12,7 +12,7 @@ const makeView = BasesView => class MapBasesView extends BasesView {
     this.type = BASES_VIEW;
     this.plugin = plugin;
     this.hostEl = containerEl.createDiv({ cls: "ivm-bases", attr: { "data-ivmv": plugin.manifest.version } });   // which version drew it, so an update can redraw older ones
-    this.map = null; this.noteLeaf = null; this.mounting = null; this.paths = null;
+    this.map = null; this.loadingMap = true; this.noteLeaf = null; this.mounting = null; this.paths = null;
   }
   onload() { this.mounting = this.mount(); }
   onunload() { if (this.map) { this.map.destroy(); this.map = null; } this.hostEl.empty(); }
@@ -37,13 +37,14 @@ const makeView = BasesView => class MapBasesView extends BasesView {
   }
   async mount() {
     const store = this.baseStore(); store.get("iv-vgroups"); if (Array.isArray(this.own["iv-vgroups"])) this.plugin.saved.adopt(this.own["iv-vgroups"]);   // an older version kept a base's groups in the base
-    this.map = await mountInto(this, this.hostEl, {
+    this.loadingMap = true;
+    try { this.map = await mountInto(this, this.hostEl, {
       store,
       isActive: () => this.hostEl.isConnected && this.hostEl.contains(document.activeElement || null),
       openNote: (p, t, b) => { let own = null; this.app.workspace.iterateAllLeaves(l => { if (!own && l.view && l.view.containerEl && l.view.containerEl.contains(this.hostEl)) own = l; });   // the tab the base is in (a .base file, or a note that embeds one)
         this.noteLeaf = openBeside(this.app, own, this.noteLeaf, p, t, b, this.plugin.settings.newTabWhere); },
-    });
-    if (this.map) { this.map.setBaseInfo && this.map.setBaseInfo(this.baseInfo()); this.map.setScope(this.paths || this.currentPaths()); }
+    }); } finally { this.loadingMap = false; }
+    if (this.map) { this.map.setBaseInfo && this.map.setBaseInfo(this.baseInfo()); this.map.setScope(this.paths || this.currentPaths()); if (this.kept) this.map.recording(this.kept); }
   }
   /** The base's own Sort and Group, so maps like Posters can follow them. */
   baseInfo() {
@@ -60,8 +61,10 @@ const makeView = BasesView => class MapBasesView extends BasesView {
   currentPaths() { const d = this.data, rows = d && Array.isArray(d.data) ? d.data : []; return rows.map(e => e && e.file && e.file.path).filter(Boolean); }
   onDataUpdated() { this.paths = this.currentPaths(); if (this.map) { this.map.setBaseInfo && this.map.setBaseInfo(this.baseInfo()); this.map.setScope(this.paths); } }
   /** Called by the plugin after a rescan. */
-  async reload() { if (this.saveTimer) { window.clearTimeout(this.saveTimer); this.flushOwn(); }   // a pending choice is saved before the remount starts this base's settings afresh
-    if (this.map) { this.map.destroy(); this.map = null; } await this.mount(); }
+  async reload() { this.unmount(); await this.mount(); }
+  unmount() { if (this.saveTimer) { window.clearTimeout(this.saveTimer); this.flushOwn(); }   // a pending choice is saved before the remount starts this base's settings afresh
+    if (this.map) { this.kept = this.map.recording(); this.map.destroy(); this.map = null; }   // kept: a tour being recorded, for the map that comes next
+    this.hostEl.empty(); }
   showStale(c) { const b = this.staleBtn; if (!b) return; b.hidden = false; const t = `${c || "Some"} notes changed · rescan`; b.setAttribute("aria-label", t); b.title = t; const n = b.querySelector(".tbadge"); if (n) n.setText(String(c || "")); }
 };
 

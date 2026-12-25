@@ -31,6 +31,7 @@ module.exports = async ({ page: main, sleep }) => {
     await main.evaluate(() => { app.setting.openPagePath('ideaverse-maps', ["What's on the map"]); }); await sleep(500);
   }
   // Obsidian asks for a redraw when it thinks data.json changed outside the app: nothing did, so the field you're in stays, cursor and all
+  await P('async p => { p.settings; await p.saveSettings(); }');   // there is a data.json
   const f = page.locator('.setting-item').filter({ has: page.locator('.setting-item-name', { hasText: /^Archive folder$/ }) }).last().locator('input'); await f.click(); await f.fill(''); await page.keyboard.type('Map', { delay: 20 });
   const el = await f.elementHandle(), busy = () => el.evaluate(e => e.isConnected && e.ownerDocument.activeElement === e ? e.value : 'lost'); let writes = 0; await main.exposeFunction('__wrote', () => { writes++; });
   await main.evaluate(() => { const p = app.plugins.plugins['ideaverse-maps'], o = p.saveData; p.saveData = function (d) { window.__wrote(); return o.call(this, d); }; });

@@ -91,7 +91,7 @@ export const folderHues = (fold, lines) => { const H = {"+":"#d99a2b", "Atlas":"
     folders: the colors of the notes no group matches (all notes, by folder), as the maps' legends list them. */
 export const colorPreview = (nodes, main, lines, gg) => { const fold = folderOrder(nodes, main), H = folderHues(fold, lines);
   const left = new Set(nodes.filter(d => d.archive || !gg || gg.match(d.path, d.tags) < 0).map(d => d.archive ? "\u0000arch" : d.ace));
-  return { groups: gg ? gg.groups : [], folders: [...fold, "(root)", "\u0000arch"].filter(a => left.has(a)).map(a => a === "(root)" ? { label: "Vault root", hex: ROOT_HUE } : a === "\u0000arch" ? { label: "Archive", hex: H.x } : { label: a, hex: H[a] }) }; };
+  return { groups: gg ? gg.groups : [], folders: [...fold, "(root)", "\u0000arch"].filter(a => left.has(a)).map(a => a === "(root)" ? { label: "Vault root", hex: ROOT_HUE } : a === "\u0000arch" ? { label: "Archive", hex: "#8b8b95" } : { label: a, hex: H[a] }) }; };
 
 /** Obsidian graph view's color groups (graph.json), read the way graph view reads them: the first group a note matches colors it.
     Queries of tag:#x (the tag and its nested tags) and path:x (a piece of the path), alone or joined by OR, both any case;
@@ -199,7 +199,7 @@ const nonEmptyLines = s => s.split(/\r\n|\r|\n/).filter(l => l.trim());
 const FIRST_PERSON = /\b(I|I'm|I've|I'd|I'll|me|my|mine|myself)\b/g;
 const QUERY = /```(dataview|dataviewjs|base|query)|!\[\[[^\]]+\.base/i;
 // a property is there when it has a value, in any capitalization (Status, DUE), on its line or as a list under it
-const fmHas = (fm, key) => { const m = new RegExp("^" + esc(key) + ":([\\s\\S]*?)(?=^[\\p{L}_][\\p{L}\\p{N}_-]*:|(?![\\s\\S]))", "mui").exec(fm);
+const fmHas = (fm, key) => { const m = new RegExp("^" + esc(key) + ":([\\s\\S]*?)(?=^[^\\s-]|(?![\\s\\S]))", "mui").exec(fm);
   return !!m && !/^(null|~|\[\s*\]|""|'')?$/i.test(m[1].trim()); };
 /** Structure clues for the Sensemaking map: [headings, list lines, checkboxes, first-person words, questions, flags].
     flags: 1 = has a status property, 2 = has a due/deadline property, 4 = runs a query (Dataview/Bases). */

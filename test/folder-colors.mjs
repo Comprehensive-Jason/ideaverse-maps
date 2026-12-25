@@ -31,5 +31,6 @@ assert.deepEqual(colorPreview(q.nodes, q.main, [], null).folders.map(x => x.labe
 const gg = graphGroups({ colorGroups: [{ query: "tag:#work", color: { rgb: 255 } }, { query: "path:Zed OR path:Old", color: { rgb: 1 } }] }), pv = colorPreview(q.nodes, q.main, [], gg);
 assert.deepEqual(pv.groups.map(x => x.label), ["#work", "Zed or Old"]);
 assert.deepEqual(pv.folders.map(x => x.label), ["Areas/Health", "Atlas", "Packs", "Vault root", "Archive"]);   // archived notes stay gray, in a group or not
+assert.equal(colorPreview(q.nodes, q.main, ["x: #22aa55"], null).folders.at(-1).hex, "#8b8b95");   // and when x has a color of yours
 
 console.log("folder colors: ok");

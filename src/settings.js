@@ -2,7 +2,7 @@ import { ExtraButtonComponent, Notice, PluginSettingTab, Setting, SliderComponen
 import { DEFAULTS, colorPreview, dateKeys, folderColorMap, isTag, quickNodes, statusSet } from "./scan.js";
 import { BaseQ } from "./baseq.js";
 import { LEAN_MAX, SENSE_DEFAULTS, leanName, readSense, suggestLean } from "./sense.js";
-import { FieldSuggest, VaultNames, notIn } from "./suggest.js";
+import { FieldSuggest, VaultNames, closeLists, notIn } from "./suggest.js";
 import { setSavedFolder } from "./savedfile.js";
 
 const list = v => String(v || "").split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(s => isTag(s) ? s.replace(/\/+$/, "") : normalizePath(s)).filter(s => s && s !== "/");   // folders, and #tags kept as written
@@ -35,17 +35,17 @@ export class MapsSettingTab extends PluginSettingTab {
   unwatch() { if (this.onGroups) this.plugin.recolor.delete(this.onGroups); this.onGroups = null; }
   /** The Folder and tag emojis field goes away: save what was typed there and stop listening to the saved views. */
   leaveEmojis() { const off = this.offEmojis; this.offEmojis = null; if (off) off(); }
-  hide() { this.unwatch(); this.leaveEmojis(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
+  hide() { closeLists(); this.unwatch(); this.leaveEmojis(); this.keep.run(); super.hide(); }   // run: only if a save is still waiting
 
   /** Obsidian calls this each time it thinks data.json changed outside the app, and the plugin's own quick saves can look like that. Drawing the
       tab again takes the field you're typing in away, so it's done only when redraw() says the settings really changed. */
-  update() { if (this.settingItems && this.settingItems.length && !this.stale) return; this.stale = false; this.drawing = true; try { super.update?.(); } finally { this.drawing = false; } }
+  update() { if (this.settingItems && this.settingItems.length && !this.stale) return; this.stale = false; closeLists(); this.drawing = true; try { super.update?.(); } finally { this.drawing = false; } }
   redraw() { if (super.update) { this.stale = true; this.update(); } else if (this.containerEl.isConnected) this.display(); }
 
   /** Obsidian before 1.13: the same settings on one page, with a heading for each section. */
   display() {
     const { containerEl } = this, head = name => new Setting(containerEl).setName(name).setHeading();
-    this.leaveEmojis(); containerEl.empty(); this.unwatch();
+    this.leaveEmojis(); closeLists(); containerEl.empty(); this.unwatch();
     const put = defs => { for (const d of defs) {
       if (d.type === "page") { if (!d.items.some(x => x.type === "group")) head(d.name); put(d.items); }
       else if (d.type === "group") { if (d.items.some(x => x.type !== "page")) head(d.heading); put(d.items); }
@@ -189,16 +189,17 @@ export class MapsSettingTab extends PluginSettingTab {
   /** Folder and tag emojis: one per line, a folder or #tag then its emoji. They're kept with the saved views, not in the settings, so this field reads, saves and hears of changes there, as an open map does. */
   writtenEmojis(row, has, lost, missing, warn) {
     const saved = this.plugin.saved, now = () => saved.get().emojis, text = o => Object.keys(o).sort((a, b) => a.localeCompare(b)).map(f => `${f}: ${o[f]}`).join("\n");
+    const low = x => x.toLowerCase(), at = (o, f) => f in o ? f : Object.keys(o).find(k => low(k) === low(f));   // at: how the saved emojis write this name
     const emoji = v => { const g = [...new Intl.Segmenter().segment(v.trim())][0], e = g ? g.segment : ""; return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e) ? e : ""; };
-    const read = v => { const all = [...has.folders(), ...(has.tags() || [])], map = new Map(), bad = []; for (const l of v.split("\n").map(x => x.trim()).filter(Boolean)) { const i = l.lastIndexOf(":"), f = place(l.slice(0, Math.max(i, 0))), e = emoji(l.slice(i + 1));
-      if (i > 0 && f && e) map.set(all.includes(f) ? f : all.find(x => x.toLowerCase() === f.toLowerCase()) || f, e); else bad.push(l); } return { map, bad }; };   // the map looks a folder up by its exact name
+    const read = v => { const all = [...has.folders(), ...(has.tags() || [])], map = new Map(), bad = [], half = new Set(); for (const l of v.split("\n").map(x => x.trim()).filter(Boolean)) { const i = l.lastIndexOf(":"), f = place(l.slice(0, Math.max(i, 0))), e = emoji(l.slice(i + 1));
+      if (i > 0 && f && e) map.set(all.includes(f) ? f : all.find(x => x.toLowerCase() === f.toLowerCase()) || f, e); else { bad.push(l); half.add(low(i > 0 ? f : place(l))); } } return { map, bad, half }; };   // the map looks a folder up by its exact name
     return row("Folder and tag emojis", "An emoji for every note in a folder or with a #tag. One per line, like Areas: 🌱 or #recipe: 🍲. A tag's wins over a folder's, a nested one's over the one above it, and an emoji that starts a note's name over them all. Kept with your saved views.", st => { this.leaveEmojis(); let box, last = text(now());
       const check = () => { const { map, bad } = read(box.getValue()), gone = lost([...map.keys()]); warn(st, [missing(gone), bad.length ? `Not a folder or #tag and an emoji: ${bad.join(", ")}` : ""].filter(Boolean).join(". ")); };
       const refresh = () => { if (box.getValue() !== last) return;   // you're in the middle of typing
         const o = now(), { map } = read(last); if (map.size !== Object.keys(o).length || [...map].some(([f, e]) => o[f] !== e)) box.setValue(last = text(o)); check(); };
-      const done = () => { const v = box.getValue(); if (v === last) return; const was = read(last).map, is = read(v).map, o = now(); last = v;   // only the lines you changed, so what came in from another device meanwhile stays
-        for (const f of was.keys()) if (!is.has(f)) delete o[f]; for (const [f, e] of is) if (was.get(f) !== e) o[f] = e; saved.put({ emojis: o }, refresh); refresh(); };
-      st.addTextArea(c => { box = c.setPlaceholder("Areas: 🌱\n#recipe: 🍲").setValue(last); for (const on of ["change", "blur"]) c.inputEl.addEventListener(on, done); new FieldSuggest(this.app, c.inputEl, () => [...has.folders(), ...(has.tags() || [])].map(f => f + ": "), () => {}, /\n/); });
+      const done = () => { const v = box.getValue(); if (v === last) return; const was = read(last).map, { map: is, half } = read(v), o = now(); last = v;   // only the lines you changed, so what came in from another device meanwhile stays; a line without its emoji yet keeps the old one
+        for (const f of was.keys()) if (!is.has(f) && !half.has(low(f))) delete o[at(o, f)]; for (const [f, e] of is) if (was.get(f) !== e) { const k = at(o, f); if (k && k !== f) delete o[k]; o[f] = e; } saved.put({ emojis: o }, refresh); refresh(); };
+      st.addTextArea(c => { box = c.setPlaceholder("Areas: 🌱\n#recipe: 🍲").setValue(last); for (const on of ["change", "blur"]) c.inputEl.addEventListener(on, () => { if (c.inputEl.ownerDocument.hasFocus()) done(); }); new FieldSuggest(this.app, c.inputEl, () => [...has.folders(), ...(has.tags() || [])].map(f => f + ": "), () => {}, /\n/); });
       check(); void saved.open(refresh); const off = this.offEmojis = () => { done(); saved.close(refresh); };
       return () => { if (this.offEmojis === off) this.leaveEmojis(); }; });
   }

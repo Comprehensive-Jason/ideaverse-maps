@@ -18,9 +18,9 @@ module.exports = async ({ page, sleep }) => {
     try {
      if (!part || part === 1) {
       await start(1); save('Just saved'); void synced('New1'); await wait(3000); await check('a save waiting when Sync moves the folder', 1, 'Theirs', 'Just saved,Ours');
-      // a map in a base is still reloading, so this one still shows the old folder's views when you save
-      await start(2); const slow = { map: {}, reload: () => wait(1500), showStale() {} }; (p.basesViews ||= new Set()).add ? p.basesViews.add(slow) : p.basesViews.push(slow); void synced('New2'); await wait(300); save('Just saved'); await wait(4000);
-      if (p.basesViews.delete) p.basesViews.delete(slow); else p.basesViews.splice(p.basesViews.indexOf(slow), 1); await check('a save after it, before the map reloads', 2);
+      // a map in a base is still reloading: this one is gone meanwhile, so nothing can save the old folder's views into the new one
+      await start(2); const slow = { map: {}, unmount() {}, reload: () => wait(1500), showStale() {} }; (p.basesViews ||= new Set()).add ? p.basesViews.add(slow) : p.basesViews.push(slow); void synced('New2'); await wait(300); const down = !document.querySelector('.ivm #vsave'); await wait(4000); save('Just saved'); await wait(1200);
+      if (p.basesViews.delete) p.basesViews.delete(slow); else p.basesViews.splice(p.basesViews.indexOf(slow), 1); out.push(['the old map is taken down before a slow one reloads', down, down]); await check('a save once the map is back', 2);
       // the folder typed in Settings: the open map isn't reloaded
       await start(3); await pick('New3'); save('Just saved'); await wait(1200); await check('the folder changed in Settings', 3);
       const shown = () => [...document.querySelectorAll('.ivm #vlist .vgo b')].map(b => b.textContent).sort().join(), there = shown(), told = [...document.querySelectorAll('.notice')].map(x => x.textContent).join(' | '); await pick('Old3'); await wait(300);

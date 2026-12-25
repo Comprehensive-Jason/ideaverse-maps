@@ -15,13 +15,15 @@ const list = l => { const out = []; for (let x of Array.isArray(l) ? l : []) { i
   if (at(out, x.name)) { let i = 2; while (at(out, `${x.name} (${i})`)) i++; x = { ...x, name: `${x.name} (${i})` }; } out.push(x); } return out; };
 const times = o => Object.fromEntries([...KINDS, "order"].map(k => [k, Object.assign(Object.create(null), dict(dict(o) && o[k]))]));   // no prototype: __proto__ is a name like any other
 
+const tour = x => Array.isArray(x.notes) && x.notes.every(p => typeof p === "string");   // a tour lists its notes
+
 /** Where they are in the plugin's data. */
 export const SAVED_KEYS = [...Object.values(KEY), "iv-savedat", "iv-savedold"];   // the open copy: its lists, and its folder and times; then the other folders' copies
 
 /** A copy as it's merged: the lists (emojis as {name, v}), when each item changed (changed), was deleted (deleted), and each list was last reordered (changed.order).
     since: the time for what has no stamp in a views file (an older version wrote it, or it was put in by hand). */
 export function copyOf(o, since = 0) {
-  const c = { groups: list(o.groups), views: list(o.views), tours: list(o.tours), emojis: pairs(o.emojis), changed: times(o.changed), deleted: times(o.deleted) };
+  const c = { groups: list(o.groups), views: list(o.views), tours: list(o.tours).filter(tour), emojis: pairs(o.emojis), changed: times(o.changed), deleted: times(o.deleted) };
   if (since) for (const k of KINDS) { for (const n of names(c[k])) if (!time(c.changed, k, n)) c.changed[k][n] = since; if (k !== "emojis" && !dict(o.changed)) c.changed.order[k] = since; }
   return c; }
 const inCommon = (a, b) => names(a.filter(x => at(b, x.name)));
@@ -82,7 +84,7 @@ function join(a, b, file) { if (a.id !== b.id && unused(a) !== unused(b)) return
 const emptied = c => { const e = blank(c.id); for (const k of KINDS) { Object.assign(e.deleted[k], c.deleted[k]); for (const n of names(c[k])) e.deleted[k][n] = Math.max(time(c.changed, k, n), Date.now() - YEAR / 2) + JUST; } return e; };
 /** Everything in the file has a time (1: not changed there since times are kept, or since the folder began as a copy), so what has none was put in by hand. */
 const timed = c => { for (const k of KINDS) for (const n of names(c[k])) if (!time(c.changed, k, n)) c.changed[k][n] = 1; return c; };
-const parse = text => { try { return dict(JSON.parse(text)); } catch { return null; } };   // null: half-synced
+const parse = text => { try { const o = dict(JSON.parse(text)); return o && LISTS.every(k => o[k] == null || Array.isArray(o[k]) && o[k].every(x => dict(x) && typeof x.name === "string" && (k !== "tours" || tour(x)))) && (o.emojis == null || dict(o.emojis)) ? o : null; } catch { return null; } };   // null: half-synced, or a mistake made by hand, which stays there to be fixed
 /** This device's copy of a folder (none yet: undefined) with that folder's views file. An emoji with no time is from before changes were stamped; the file's replaced those as a map opened. */
 const withFile = (c, there, mtime, dir) => { const theirs = { id: typeof there.id === "string" && there.id || dir, ...copyOf(there, mtime || 1) };
   return !c ? grouped(theirs) : join(dict(there.emojis) ? { ...c, emojis: c.emojis.filter(e => time(c.changed, "emojis", e.name) || at(theirs.emojis, e.name)) } : c, theirs, true); };
